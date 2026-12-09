@@ -21,6 +21,9 @@ type User struct {
 	Sub   string `json:"sub"`
 	Name  string `json:"name"`
 	Email string `json:"email,omitempty"`
+	// Admin : administrateur (OIDC_ADMIN_GROUPS / OIDC_ADMIN_EMAILS, ou compte
+	// local unique). Information d'affichage, sans droit supplémentaire.
+	Admin bool `json:"admin,omitempty"`
 }
 
 // session est le contenu du cookie de session (signé, non chiffré : il ne

@@ -39,10 +39,15 @@ type Config struct {
 	// (claim GroupsClaim) ; vide : tout utilisateur authentifié.
 	AllowedGroups []string
 	GroupsClaim   string // OIDC_GROUPS_CLAIM, « groups » par défaut
-	EndSession    bool   // OIDC_LOGOUT : déconnexion aussi chez le fournisseur
-	SessionTTL    time.Duration
-	Secret        []byte // clé HMAC des cookies
-	Client        *http.Client
+	// AdminGroups et AdminEmails (OIDC_ADMIN_GROUPS, OIDC_ADMIN_EMAILS)
+	// désignent les administrateurs, recalculés à chaque connexion. Le rôle est
+	// affiché dans l'interface (bouclier) et n'ouvre aucun droit supplémentaire.
+	AdminGroups []string
+	AdminEmails []string
+	EndSession  bool // OIDC_LOGOUT : déconnexion aussi chez le fournisseur
+	SessionTTL  time.Duration
+	Secret      []byte // clé HMAC des cookies
+	Client      *http.Client
 }
 
 // discovery est la partie utile de /.well-known/openid-configuration.
@@ -420,18 +425,24 @@ func (a *OIDC) verifyIDToken(ctx context.Context, d *discovery, raw, nonce strin
 			u.Name = n
 		}
 	}
-	if len(a.cfg.AllowedGroups) > 0 {
+	var groups []string
+	if len(a.cfg.AllowedGroups) > 0 || len(a.cfg.AdminGroups) > 0 {
 		var all map[string]any
 		_ = json.Unmarshal(body, &all)
-		groups := stringList(claimPath(all, a.cfg.GroupsClaim))
-		ok := slices.ContainsFunc(groups, func(g string) bool {
-			// Keycloak préfixe les groupes par « / » quand le chemin complet est inclus.
-			return slices.Contains(a.cfg.AllowedGroups, g) || slices.Contains(a.cfg.AllowedGroups, strings.TrimPrefix(g, "/"))
-		})
-		if !ok {
-			return u, errForbidden
-		}
+		groups = stringList(claimPath(all, a.cfg.GroupsClaim))
 	}
+	// Keycloak préfixe les groupes par « / » quand le chemin complet est inclus.
+	inGroups := func(list []string) bool {
+		return slices.ContainsFunc(groups, func(g string) bool {
+			return slices.Contains(list, g) || slices.Contains(list, strings.TrimPrefix(g, "/"))
+		})
+	}
+	if len(a.cfg.AllowedGroups) > 0 && !inGroups(a.cfg.AllowedGroups) {
+		return u, errForbidden
+	}
+	u.Admin = inGroups(a.cfg.AdminGroups) || (u.Email != "" && slices.ContainsFunc(a.cfg.AdminEmails, func(e string) bool {
+		return strings.EqualFold(e, u.Email)
+	}))
 	return u, nil
 }
 

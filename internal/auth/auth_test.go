@@ -279,6 +279,50 @@ func TestVerifyIDToken(t *testing.T) {
 	}
 }
 
+func TestAdminRole(t *testing.T) {
+	idp := newIdP(t, "RS256")
+	cases := []struct {
+		name   string
+		cfg    Config
+		groups []string
+		email  string
+		admin  bool
+	}{
+		{"aucune règle", Config{}, []string{"admins"}, "cedric@example.org", false},
+		{"groupe", Config{AdminGroups: []string{"admins"}}, []string{"users", "/admins"}, "", true},
+		{"hors groupe", Config{AdminGroups: []string{"admins"}}, []string{"users"}, "", false},
+		{"e-mail (casse ignorée)", Config{AdminEmails: []string{"Cedric@Example.org"}}, nil, "cedric@example.org", true},
+		{"autre e-mail", Config{AdminEmails: []string{"cedric@example.org"}}, nil, "autre@example.org", false},
+	}
+	for _, tc := range cases {
+		cfg := tc.cfg
+		cfg.Issuer, cfg.ClientID, cfg.Secret = idp.srv.URL, "excalicloud", []byte("0123456789abcdef")
+		o, err := NewOIDC(context.Background(), cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := o.provider(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := map[string]any{"iss": idp.srv.URL, "sub": "s", "aud": "excalicloud", "nonce": "n",
+			"exp": time.Now().Add(time.Minute).Unix(), "iat": time.Now().Unix()}
+		if tc.groups != nil {
+			c["groups"] = tc.groups
+		}
+		if tc.email != "" {
+			c["email"] = tc.email
+		}
+		u, err := o.verifyIDToken(context.Background(), d, idp.sign(c), "n")
+		if err != nil {
+			t.Fatalf("%s : %v", tc.name, err)
+		}
+		if u.Admin != tc.admin {
+			t.Errorf("%s : admin = %v, attendu %v", tc.name, u.Admin, tc.admin)
+		}
+	}
+}
+
 func TestSafeNext(t *testing.T) {
 	for in, want := range map[string]string{
 		"/a/b?c=1":           "/a/b?c=1",

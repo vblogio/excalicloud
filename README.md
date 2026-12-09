@@ -94,6 +94,8 @@ Dans les deux modes, `/s/…` (liens de partage), `/api/public/…`, `/healthz` 
 | `OIDC_SCOPES` | `openid profile email` | Scopes demandés (espaces ou virgules) |
 | `OIDC_ALLOWED_GROUPS` | vide | Groupes autorisés, séparés par des virgules ; vide : tout compte authentifié par le fournisseur |
 | `OIDC_GROUPS_CLAIM` | `groups` | Claim de l'ID Token portant les groupes ; chemin pointé accepté (`realm_access.roles`) |
+| `OIDC_ADMIN_GROUPS` | vide | Groupes administrateurs, séparés par des virgules (bouclier et rôle « Administrateur » dans le menu utilisateur, recalculés à chaque connexion) |
+| `OIDC_ADMIN_EMAILS` | vide | E-mails administrateurs, séparés par des virgules (casse ignorée) |
 | `OIDC_LOGOUT` | `true` | La déconnexion ferme aussi la session chez le fournisseur (`end_session_endpoint`) |
 | `SESSION_TTL` | `24h` | Durée de session, prolongée à chaque requête passée la moitié : elle n'expire qu'après une inactivité de cet ordre (minimum `5m`) |
 | `SESSION_SECRET` | vide | Clé de signature des cookies (16 caractères min.) ; vide : clé aléatoire générée dans `DATA_DIR/.session-secret` |

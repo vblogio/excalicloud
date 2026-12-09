@@ -134,7 +134,7 @@ export interface PublicScene {
 /** Session courante (GET /api/me) ; logout présent en mode OIDC, id = dossier de l'utilisateur. */
 export interface Me {
   mode: "none" | "local" | "oidc";
-  user?: { sub: string; name: string; email?: string };
+  user?: { sub: string; name: string; email?: string; admin?: boolean };
   logout?: string;
   id: string;
 }

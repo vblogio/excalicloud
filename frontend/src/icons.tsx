@@ -262,3 +262,14 @@ export const ShapesIcon = solid(
 );
 
 export const FrameIcon = line(<path d="M4 7.5h16M4 16.5h16M7.5 4v16M16.5 4v16" />);
+
+export const KeyIcon = line(
+  <>
+    <circle cx="8" cy="15.5" r="3.75" />
+    <path d="M10.75 12.75 19 4.5M16.5 7l2.5 2.5M14 9.5l2 2" />
+  </>,
+);
+
+export const ShieldIcon = solid(
+  <path d="M11.3 2.7a2 2 0 0 1 1.4 0l6.5 2.4c.8.3 1.3 1 1.3 1.9V12c0 4.6-3.3 8.4-8 9.4a2.4 2.4 0 0 1-1 0c-4.7-1-8-4.8-8-9.4V7c0-.9.5-1.6 1.3-1.9z" />,
+);

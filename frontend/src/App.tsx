@@ -20,7 +20,8 @@ import { CloseIcon, HistoryIcon, MenuIcon, MoonIcon, PinIcon, SaveIcon, Settings
 import { ShareDialog } from "./ShareDialog";
 import { HistoryDialog } from "./HistoryDialog";
 import { Splitter } from "./Splitter";
-import { SettingsDialog, DEFAULT_TITLE } from "./SettingsDialog";
+import { SettingsDialog, DEFAULT_TITLE, type Tab as SettingsTab } from "./SettingsDialog";
+import { AboutDialog } from "./AboutDialog";
 import { pendingVersion, useUpdateStatus } from "./update";
 import { storeThumb } from "./thumbs";
 import { fetchLibraryItems, libraryUrlFromHash, parseServerLibrary } from "./library";
@@ -110,7 +111,8 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>({ title: "", logo: "", channel: "latest", trashDays: 0, sort: "name" });
   const updateStatus = useUpdateStatus();
   const pending = pendingVersion(updateStatus, settings.channel);
-  const [customizing, setCustomizing] = useState<false | "all" | "excalidraw">(false);
+  const [customizing, setCustomizing] = useState<false | SettingsTab>(false);
+  const [about, setAbout] = useState(false);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [shareFor, setShareFor] = useState<string | null>(null);
   const [browseDir, setBrowseDir] = useState(""); // dossier affiché par l'explorateur
@@ -677,11 +679,11 @@ export default function App() {
             className="icon-btn"
             aria-label="Paramètres"
             title="Paramètres (titre, logo, version d'Excalidraw)"
-            onClick={() => setCustomizing("all")}
+            onClick={() => setCustomizing("apparence")}
           >
             <SettingsIcon />
           </button>
-          <UserMenu beforeLogout={save} />
+          <UserMenu beforeLogout={save} onSettings={setCustomizing} onAbout={() => setAbout(true)} />
         </div>
       </header>
 
@@ -777,11 +779,13 @@ export default function App() {
         <SettingsDialog
           settings={settings}
           update={updateStatus}
-          focusExcalidraw={customizing === "excalidraw"}
+          initialTab={customizing}
           onChange={setSettings}
           onClose={() => setCustomizing(false)}
         />
       )}
+
+      {about && <AboutDialog title={appTitle} onClose={() => setAbout(false)} />}
     </div>
   );
 }

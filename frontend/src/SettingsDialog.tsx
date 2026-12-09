@@ -11,8 +11,8 @@ const MAX_TITLE = 80; // voir storage.MaxTitleLen
 interface Props {
   settings: Settings;
   update: UpdateStatus | null;
-  /** Ouvert depuis l'icône de mise à jour : affiche directement l'onglet Excalidraw. */
-  focusExcalidraw?: boolean;
+  /** Onglet affiché à l'ouverture (icône de mise à jour : Excalidraw ; menu utilisateur). */
+  initialTab?: Tab;
   onChange: (s: Settings) => void;
   onClose: () => void;
 }
@@ -49,22 +49,22 @@ const TABS = [
   { id: "partage", label: "Liens de partage" },
   { id: "api", label: "API et MCP" },
 ] as const;
-type Tab = (typeof TABS)[number]["id"];
+export type Tab = (typeof TABS)[number]["id"];
 
 /** Paramètres partagés par tous les utilisateurs : titre, logo, version d'Excalidraw. */
-export function SettingsDialog({ settings, update, focusExcalidraw, onChange, onClose }: Props) {
+export function SettingsDialog({ settings, update, initialTab = "apparence", onChange, onClose }: Props) {
   const [title, setTitle] = useState(settings.title);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [shares, setShares] = useState<Share[] | null>(null);
-  const [tab, setTab] = useState<Tab>(focusExcalidraw ? "excalidraw" : "apparence");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const fileInput = useRef<HTMLInputElement>(null);
   const tabList = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (focusExcalidraw) setTab("excalidraw");
-  }, [focusExcalidraw]);
+    setTab(initialTab);
+  }, [initialTab]);
 
   const loadShares = () =>
     api
@@ -190,7 +190,7 @@ export function SettingsDialog({ settings, update, focusExcalidraw, onChange, on
                   value={title}
                   maxLength={MAX_TITLE}
                   placeholder={DEFAULT_TITLE}
-                  autoFocus={!focusExcalidraw}
+                  autoFocus={initialTab === "apparence"}
                   onChange={(e) => setTitle(e.target.value)}
                 />
               </label>

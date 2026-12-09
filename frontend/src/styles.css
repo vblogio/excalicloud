@@ -1636,15 +1636,57 @@ button.chip.on,
   color: var(--muted);
 }
 
-/* Utilisateur connecté (barre de titre) : cartouche du mode + identifiant. */
+/* Utilisateur connecté (barre de titre) : bouton cartouche du mode + identifiant
+   (+ bouclier administrateur), qui ouvre le menu utilisateur. */
 .whoami {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  max-width: 260px;
-  margin: 0 4px;
+  max-width: 280px;
+  height: var(--ex-btn);
+  margin: 0 2px;
+  padding: 0 6px;
   font-size: 12px;
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+.whoami:hover:not(:disabled),
+.whoami[aria-expanded="true"] {
+  background: var(--ex-surface-high);
+}
+.admin-shield {
+  display: inline-flex;
+  flex: none;
+  color: var(--ex-primary);
+}
+.menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 13rem;
+  padding: 0.35rem 0.625rem;
+  font-size: 0.8125rem;
+}
+.menu-head small {
+  font-size: 11px;
+}
+.about-dialog {
+  width: min(440px, calc(100vw - 32px));
+}
+.about-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+}
+.about-list dt {
+  color: var(--muted);
+}
+.about-list dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .auth-tag {
   flex: none;

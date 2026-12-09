@@ -158,7 +158,8 @@ func authenticate(ctx context.Context, mux *http.ServeMux, dataDir string) (http
 	case "local":
 		if user, pass := os.Getenv("AUTH_USER"), os.Getenv("AUTH_PASSWORD"); user != "" && pass != "" {
 			h = basicAuth(h, user, pass, public)
-			me = auth.Me{Mode: "local", User: &auth.User{Sub: user, Name: user}}
+			// Compte unique : il administre l'instance.
+			me = auth.Me{Mode: "local", User: &auth.User{Sub: user, Name: user, Admin: true}}
 			slog.Info("authentification locale (Basic) activée", "user", user)
 		} else {
 			slog.Warn("aucune authentification intégrée (AUTH_MODE=local sans AUTH_USER/AUTH_PASSWORD)")
@@ -176,7 +177,7 @@ func authenticate(ctx context.Context, mux *http.ServeMux, dataDir string) (http
 		h = o.Middleware(mux, public)
 		me.Mode = "oidc"
 		slog.Info("authentification OIDC activée", "issuer", cfg.Issuer, "client_id", cfg.ClientID,
-			"groups", cfg.AllowedGroups, "session_ttl", cfg.SessionTTL.String())
+			"groups", cfg.AllowedGroups, "admin_groups", cfg.AdminGroups, "admin_emails", len(cfg.AdminEmails), "session_ttl", cfg.SessionTTL.String())
 	default:
 		return nil, fmt.Errorf("AUTH_MODE %q inconnu (local ou oidc)", mode)
 	}
@@ -222,6 +223,17 @@ func publicURL() string {
 }
 
 // oidcConfig lit les variables OIDC_* et SESSION_*.
+// commaList découpe une liste séparée par des virgules (éléments vides ignorés).
+func commaList(v string) []string {
+	var out []string
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func oidcConfig(dataDir string) (auth.Config, error) {
 	cfg := auth.Config{
 		Issuer:       os.Getenv("OIDC_ISSUER"),
@@ -239,13 +251,9 @@ func oidcConfig(dataDir string) (auth.Config, error) {
 		}
 		cfg.ClientSecret = strings.TrimSpace(string(b))
 	}
-	if g := strings.TrimSpace(os.Getenv("OIDC_ALLOWED_GROUPS")); g != "" {
-		for _, s := range strings.Split(g, ",") {
-			if s = strings.TrimSpace(s); s != "" {
-				cfg.AllowedGroups = append(cfg.AllowedGroups, s)
-			}
-		}
-	}
+	cfg.AllowedGroups = commaList(os.Getenv("OIDC_ALLOWED_GROUPS"))
+	cfg.AdminGroups = commaList(os.Getenv("OIDC_ADMIN_GROUPS"))
+	cfg.AdminEmails = commaList(os.Getenv("OIDC_ADMIN_EMAILS"))
 	var err error
 	if cfg.EndSession, err = strconv.ParseBool(env("OIDC_LOGOUT", "true")); err != nil {
 		return cfg, errors.New("OIDC_LOGOUT invalide (true ou false)")
