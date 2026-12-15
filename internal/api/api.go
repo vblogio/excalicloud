@@ -24,23 +24,22 @@
 //	GET    /api/shares[?path=x]                  liens de partage (d'un schéma ou tous)
 //	POST   /api/shares {"path","days"}           nouveau lien (days 0 : sans expiration)
 //	DELETE /api/shares?id=x                      révocation d'un lien
-//	POST   /api/shares/revoke-all                révocation de tous les liens
+//	POST   /api/shares/revoke-all                révocation de tous les liens (administrateurs)
 //	GET    /api/public/{jeton}                   schéma partagé (sans authentification)
 //	GET    /api/library  /  PUT /api/library      bibliothèque Excalidraw
-//	GET    /api/settings / PUT {"title","channel","trashDays","sort"} paramètres (titre, logo, canal,
+//	GET    /api/settings / PUT {"channel","trashDays","sort"} paramètres (canal d'Excalidraw,
 //	                                              purge de la poubelle après N jours, 0 : jamais,
-//	                                              tri par défaut name|modified|size)
-//	GET    /api/logo  /  PUT (image/png)  /  DELETE   logo 64x64
+//	                                              tri par défaut name|modified|size) ; PUT : administrateurs
 //	GET    /api/update                    dernière version d'Excalidraw sur npm
 //
 // Les chemins sont vus par l'utilisateur connecté (storage.Space) : l'arborescence
 // commune, plus ".perso/..." (son espace personnel), ".favoris" (ses favoris,
 // liens symboliques vers les originaux ; DELETE .favoris/x retire le lien) et
 // ".poubelle" (éléments supprimés, de l'arborescence commune et de son espace).
+// Titre, logo, comptes et jetons sont servis par vBlogLib (stdapi, tokens).
 package api
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -56,11 +55,15 @@ import (
 
 // Handler regroupe les routes de l'API.
 type Handler struct {
-	Store   *storage.Store             // arborescence commune : bibliothèque, paramètres, logo
-	Spaces  *storage.Spaces            // schémas : arborescence commune, espaces personnels, favoris
-	User    func(*http.Request) string // identifiant de l'utilisateur (storage.UserID)
-	MaxBody int64                      // taille max d'un schéma (images embarquées comprises)
-	Update  *update.Checker            // nil : vérification des mises à jour désactivée
+	Store  *storage.Store             // arborescence commune : bibliothèque, paramètres
+	Spaces *storage.Spaces            // schémas : arborescence commune, espaces personnels, favoris
+	User   func(*http.Request) string // identifiant de l'utilisateur (stdapi.UserID)
+	Admin  func(*http.Request) bool   // administrateur (réglages partagés) ; nil : tout le monde
+	// Branding : titre et adresse du logo (onglet Général de vBlogLib), montrés
+	// sur la page d'un schéma partagé ; nil : aucun.
+	Branding func() (title, logo string)
+	MaxBody  int64           // taille max d'un schéma (images embarquées comprises)
+	Update   *update.Checker // nil : vérification des mises à jour désactivée
 }
 
 // space renvoie la vue de l'utilisateur de la requête (espace personnel et
@@ -109,9 +112,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/library", h.writeLibrary)
 	mux.HandleFunc("GET /api/settings", h.readSettings)
 	mux.HandleFunc("PUT /api/settings", h.writeSettings)
-	mux.HandleFunc("GET /api/logo", h.readLogo)
-	mux.HandleFunc("PUT /api/logo", h.writeLogo)
-	mux.HandleFunc("DELETE /api/logo", h.deleteLogo)
 	mux.HandleFunc("GET /api/update", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, h.Update.Status())
 	})
@@ -130,6 +130,15 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
+// admin répond 403 et renvoie false si la requête ne vient pas d'un administrateur.
+func (h *Handler) admin(w http.ResponseWriter, r *http.Request) bool {
+	if h.Admin != nil && !h.Admin(r) {
+		writeErr(w, http.StatusForbidden, "réservé aux administrateurs")
+		return false
+	}
+	return true
+}
+
 // fail traduit une erreur du Store en code HTTP.
 func fail(w http.ResponseWriter, err error) {
 	var tooBig *http.MaxBytesError
@@ -140,8 +149,7 @@ func fail(w http.ResponseWriter, err error) {
 		writeErr(w, http.StatusConflict, err.Error())
 	case errors.Is(err, storage.ErrConflict):
 		writeErr(w, http.StatusPreconditionFailed, err.Error())
-	case errors.Is(err, storage.ErrInvalidPath), errors.Is(err, storage.ErrInvalidJSON),
-		errors.Is(err, storage.ErrInvalidImage):
+	case errors.Is(err, storage.ErrInvalidPath), errors.Is(err, storage.ErrInvalidJSON):
 		writeErr(w, http.StatusBadRequest, err.Error())
 	case errors.As(err, &tooBig):
 		writeErr(w, http.StatusRequestEntityTooLarge, "contenu trop volumineux")
@@ -609,6 +617,9 @@ func (h *Handler) revokeShare(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) revokeAllShares(w http.ResponseWriter, r *http.Request) {
+	if !h.admin(w, r) {
+		return
+	}
 	u, ok := h.space(w, r)
 	if !ok {
 		return
@@ -640,11 +651,8 @@ func (h *Handler) public(w http.ResponseWriter, r *http.Request) {
 		Logo  string          `json:"logo,omitempty"`
 		Scene json.RawMessage `json:"scene"`
 	}{Name: strings.TrimSuffix(path.Base(sh.Path), storage.Ext), Scene: data}
-	if st, err := h.Store.ReadSettings(); err == nil {
-		out.Title = st.Title
-	}
-	if logo, err := h.Store.ReadLogo(); err == nil {
-		out.Logo = "data:image/png;base64," + base64.StdEncoding.EncodeToString(logo)
+	if h.Branding != nil {
+		out.Title, out.Logo = h.Branding()
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -687,21 +695,20 @@ func (h *Handler) readSettings(w http.ResponseWriter, r *http.Request) {
 
 // settingsReq : seuls les champs présents sont modifiés.
 type settingsReq struct {
-	Title     *string `json:"title"`
 	Channel   *string `json:"channel"`
 	TrashDays *int    `json:"trashDays"`
 	Sort      *string `json:"sort"`
 }
 
 func (h *Handler) writeSettings(w http.ResponseWriter, r *http.Request) {
+	if !h.admin(w, r) {
+		return
+	}
 	var req settingsReq
 	if !h.decode(w, r, &req) {
 		return
 	}
 	st, err := h.Store.ReadSettings()
-	if err == nil && req.Title != nil {
-		st, err = h.Store.WriteTitle(*req.Title)
-	}
 	if err == nil && req.Channel != nil {
 		st, err = h.Store.WriteChannel(*req.Channel)
 	}
@@ -715,42 +722,6 @@ func (h *Handler) writeSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, st)
-}
-
-func (h *Handler) readLogo(w http.ResponseWriter, r *http.Request) {
-	data, err := h.Store.ReadLogo()
-	if err != nil {
-		w.Header().Set("Cache-Control", "no-store")
-		fail(w, err)
-		return
-	}
-	// L'URL porte la version du logo (?v=...) : un nouveau logo change l'URL.
-	w.Header().Set("Cache-Control", "private, max-age=86400")
-	w.Header().Set("Content-Type", "image/png")
-	_, _ = w.Write(data)
-}
-
-func (h *Handler) writeLogo(w http.ResponseWriter, r *http.Request) {
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, storage.MaxLogoUpload))
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	st, err := h.Store.WriteLogo(data)
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, st)
-}
-
-func (h *Handler) deleteLogo(w http.ResponseWriter, r *http.Request) {
-	st, err := h.Store.DeleteLogo()
 	if err != nil {
 		fail(w, err)
 		return
