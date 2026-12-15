@@ -35,7 +35,7 @@ import (
 
 const (
 	appName      = "excalicloud"
-	defaultTitle = "Excalicloud"
+	defaultTitle = "Excalidraw"
 )
 
 var version = "dev"
@@ -49,9 +49,14 @@ var libFiles = []string{"settings.json", "logo"}
 //     de polices à l'export SVG/PNG) ;
 //   - worker-src blob: : ses workers de découpage de polices ;
 //   - connect-src https://libraries.excalidraw.com : import d'une bibliothèque
-//     depuis le site officiel (bouton « Parcourir les bibliothèques »).
+//     depuis le site officiel (bouton « Parcourir les bibliothèques ») ;
+//   - font-src https://esm.sh : Excalidraw déclare chaque police avec deux
+//     sources, la copie locale (/fonts, servie) puis esm.sh en secours.
+//     Chrome vérifie toutes les sources à la déclaration et signale ~230
+//     violations même quand la copie locale charge ; autoriser le secours
+//     garde la console lisible sans requête réelle vers esm.sh.
 const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://libraries.excalidraw.com; " +
+	"img-src 'self' data: blob:; font-src 'self' data: https://esm.sh; connect-src 'self' https://libraries.excalidraw.com; " +
 	"worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 
 func fatal(msg string, args ...any) {
@@ -147,7 +152,7 @@ func main() {
 
 	// Routes de vBlogLib : /auth/*, /api/me, /api/account, /api/admin/*, /api/logo,
 	// /api/tokens, /oauth/*, /.well-known/*.
-	ts := st.TokenServer(defaultTitle, "lire et modifier vos schémas.", "/mcp")
+	ts := st.TokenServer("Excalicloud", "lire et modifier vos schémas.", "/mcp")
 	std := st.API(version)
 	mux := http.NewServeMux()
 	st.Register(mux)
