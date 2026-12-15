@@ -59,8 +59,8 @@ import {
   UpIcon,
   UploadIcon,
   UserIcon,
-} from "./icons";
-import { ActionMenu } from "./ActionMenu";
+} from "@vbloglib/ui";
+import { ActionMenu } from "@vbloglib/ui";
 import { DetailsPanel } from "./DetailsPanel";
 import { fmtDate, fmtRelative, fmtSize, plural, who } from "./format";
 import { FolderGlyph } from "./folderIcons";

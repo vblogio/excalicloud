@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, basename, stripExt, type Entry, type TagCount } from "./api";
-import { CloseIcon, TagIcon } from "./icons";
+import { CloseIcon, TagIcon } from "@vbloglib/ui";
 
 interface Props {
   /** Éléments concernés, avec leurs tags actuels. */

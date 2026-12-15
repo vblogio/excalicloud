@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, dirname, displayPath, stripExt, type Hit, type Share, type Version } from "./api";
 import { fmtDate, fmtRelative, fmtSize, plural, who } from "./format";
-import { CloseIcon, FolderIcon, HistoryIcon, ShareIcon, StarFilledIcon, StarIcon } from "./icons";
+import { CloseIcon, FolderIcon, HistoryIcon, ShareIcon, StarFilledIcon, StarIcon } from "@vbloglib/ui";
 import { Thumb } from "./Thumb";
 import { expectedThumb } from "./thumbs";
 

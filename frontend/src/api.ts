@@ -1,4 +1,8 @@
-// Client de l'API Go (voir internal/api/api.go).
+// Client de l'API Go (voir internal/api/api.go). Session, comptes et jetons :
+// client stdApi de @vbloglib/ui.
+import { ApiError, request } from "@vbloglib/ui";
+
+export { ApiError };
 
 export interface Entry {
   name: string;
@@ -79,11 +83,9 @@ export type Channel = "latest" | "next";
 /** Tri de la liste des schémas : nom, date de modification ou taille. */
 export type Sort = "name" | "modified" | "size";
 
-/** Paramètres partagés ; logo = "" sans logo, sinon sa version ; trashDays = 0 : poubelle jamais purgée ;
- * sort : tri appliqué à l'ouverture de l'explorateur. */
+/** Paramètres partagés (titre et logo : onglet Général de vBlogLib) ; trashDays = 0 : poubelle jamais
+ * purgée ; sort : tri appliqué à l'ouverture de l'explorateur. */
 export interface Settings {
-  title: string;
-  logo: string;
   channel: Channel;
   trashDays: number;
   sort: Sort;
@@ -113,53 +115,12 @@ export interface Share {
   expires?: string;
 }
 
-/** Jeton d'accès à l'API et au serveur MCP (api : créé ici ; oauth : autorisé depuis un client). */
-export interface ApiToken {
-  id: string;
-  name: string;
-  kind: "api" | "oauth";
-  client?: string;
-  created: string;
-  lastUsed?: string;
-}
-
 /** Schéma partagé tel que servi sans authentification. */
 export interface PublicScene {
   name: string;
   title: string;
   logo?: string;
   scene: { elements?: unknown[]; appState?: Record<string, unknown>; files?: Record<string, unknown> };
-}
-
-/** Session courante (GET /api/me) ; logout présent en mode OIDC, id = dossier de l'utilisateur. */
-export interface Me {
-  mode: "none" | "local" | "oidc";
-  user?: { sub: string; name: string; email?: string; admin?: boolean };
-  logout?: string;
-  id: string;
-}
-
-export class ApiError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
-}
-
-async function request(url: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(url, init);
-  if (!res.ok) {
-    // Session OIDC expirée : reconnexion, puis retour sur la page courante.
-    const login = res.status === 401 ? res.headers.get("X-Auth-Login") : null;
-    if (login) location.assign(`${login}?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
-    let msg = res.statusText;
-    try {
-      msg = (await res.json()).error ?? msg;
-    } catch {
-      /* corps non JSON */
-    }
-    throw new ApiError(res.status, msg);
-  }
-  return res;
 }
 
 const q = (p: string) => encodeURIComponent(p);
@@ -172,7 +133,6 @@ const json = (body: unknown): RequestInit => ({
 export const api = {
   update: async (): Promise<UpdateStatus> => (await request("/api/update")).json(),
 
-  me: async (): Promise<Me> => (await request("/api/me")).json(),
 
   /** details : détails des entrées pour la vue Galerie. */
   list: async (dir: string, details = false): Promise<Entry[]> =>
@@ -267,16 +227,6 @@ export const api = {
     await request("/api/shares/revoke-all", { method: "POST" });
   },
 
-  tokens: async (): Promise<ApiToken[]> => (await request("/api/tokens")).json(),
-
-  /** Le jeton en clair (token) n'est renvoyé qu'à la création. */
-  createToken: async (name: string): Promise<ApiToken & { token: string }> =>
-    (await request("/api/tokens", json({ name }))).json(),
-
-  revokeToken: async (id: string): Promise<void> => {
-    await request(`/api/tokens/${q(id)}`, { method: "DELETE" });
-  },
-
   publicScene: async (token: string): Promise<PublicScene> =>
     (await request(`/api/public/${q(token)}`)).json(),
 
@@ -294,9 +244,6 @@ export const api = {
 
   settings: async (): Promise<Settings> => (await request("/api/settings")).json(),
 
-  setTitle: async (title: string): Promise<Settings> =>
-    (await request("/api/settings", { ...json({ title }), method: "PUT" })).json(),
-
   setChannel: async (channel: Channel): Promise<Settings> =>
     (await request("/api/settings", { ...json({ channel }), method: "PUT" })).json(),
 
@@ -306,16 +253,6 @@ export const api = {
   /** days = 0 : la poubelle n'est jamais purgée. */
   setTrashDays: async (trashDays: number): Promise<Settings> =>
     (await request("/api/settings", { ...json({ trashDays }), method: "PUT" })).json(),
-
-  /** Le serveur recadre au centre et ramène le PNG à 64x64. */
-  uploadLogo: async (png: Blob): Promise<Settings> =>
-    (
-      await request("/api/logo", { method: "PUT", headers: { "Content-Type": "image/png" }, body: png })
-    ).json(),
-
-  removeLogo: async (): Promise<Settings> => (await request("/api/logo", { method: "DELETE" })).json(),
-
-  logoUrl: (v: string) => `/api/logo?v=${q(v)}`,
 
   downloadUrl: (path: string) => `/api/file?path=${q(path)}`,
 

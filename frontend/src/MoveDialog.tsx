@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, basename, dirname, join, label, type Entry } from "./api";
-import { FolderIcon, FolderPlusIcon } from "./icons";
+import { FolderIcon, FolderPlusIcon } from "@vbloglib/ui";
 
 interface Props {
   /** Éléments à déplacer. */

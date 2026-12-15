@@ -2,8 +2,8 @@
 // tracé au trait (dessins Tabler). Le nom est
 // enregistré côté serveur (.meta.json) : ne pas renommer une clé existante.
 import type { ComponentType } from "react";
-import { FolderIcon, icon, pap } from "./icons";
-import * as P from "./papicons";
+import { FileIcon, FolderIcon, GalleryIcon, LockIcon, SizeIcon, UpdateIcon, icon, pap } from "@vbloglib/ui";
+import * as P from "./folderPapicons";
 
 type Icon = ComponentType<{ size?: number }>;
 
@@ -119,7 +119,7 @@ export const FOLDER_ICONS: { name: string; label: string; Icon: Icon }[] = [
   {
     name: "lock",
     label: "Confidentiel",
-    Icon: pap(P.Lock),
+    Icon: LockIcon,
   },
   {
     name: "desktop",
@@ -144,7 +144,7 @@ export const FOLDER_ICONS: { name: string; label: string; Icon: Icon }[] = [
   {
     name: "file-text",
     label: "Documents",
-    Icon: pap(P.Paper),
+    Icon: FileIcon,
   },
   {
     name: "book",
@@ -164,7 +164,7 @@ export const FOLDER_ICONS: { name: string; label: string; Icon: Icon }[] = [
   {
     name: "bulb",
     label: "Idées",
-    Icon: pap(P.Sparkles),
+    Icon: UpdateIcon,
   },
   {
     name: "users",
@@ -191,7 +191,7 @@ export const FOLDER_ICONS: { name: string; label: string; Icon: Icon }[] = [
   {
     name: "photo",
     label: "Images",
-    Icon: pap(P.Gallery),
+    Icon: GalleryIcon,
   },
   {
     name: "flag",
@@ -201,7 +201,7 @@ export const FOLDER_ICONS: { name: string; label: string; Icon: Icon }[] = [
   {
     name: "archive",
     label: "Archives",
-    Icon: pap(P.Archive),
+    Icon: SizeIcon,
   },
 ];
 
