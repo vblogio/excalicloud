@@ -22,7 +22,7 @@ Navigateur ──HTTP──▶ conteneur excalicloud (:8080, uid 65532, rootfs r
                        ├─ /            SPA React + Excalidraw (embarquée dans le binaire)
                        ├─ /api/...     API fichiers (Go net/http)
                        ├─ /s/<jeton>   schéma partagé en lecture seule (hors authentification)
-                       ├─ /auth/...    connexion OIDC (AUTH_MODE=oidc)
+                       ├─ /auth/...    connexion (comptes locaux, OIDC)
                        ├─ /mcp         serveur MCP (jeton Bearer requis)
                        ├─ /oauth/...   autorisation OAuth des clients MCP (claude.ai, Claude Desktop)
                        └─ /healthz     sonde
@@ -31,13 +31,15 @@ Navigateur ──HTTP──▶ conteneur excalicloud (:8080, uid 65532, rootfs r
                        volume /data
                          ├─ projets/réseau/sdn.excalidraw   ← fichiers JSON Excalidraw standards
                          ├─ .library.excalidrawlib          ← bibliothèque partagée
-                         ├─ .settings.json, .logo.png       ← titre et logo de la barre
+                         ├─ settings.json, logo              ← titre, logo, inscription, snippets (vBlogLib ; noms réservés à la racine)
+                         ├─ .settings.json                   ← réglages d'Excalicloud (canal, poubelle, tri)
+                         ├─ .accounts.json                   ← comptes (locaux et OIDC), rôles
                          ├─ .thumbs/projets/réseau/sdn.excalidraw.png ← miniatures (régénérables)
                          ├─ .meta.json                       ← tags, icônes, auteurs (et anciens favoris communs)
                          ├─ .users/<id>/home/...             ← espace personnel (même structure : .history, .thumbs, .trash…)
                          ├─ .users/<id>/favoris/x.excalidraw → ../../../projets/x.excalidraw ← favoris (liens symboliques)
                          ├─ .shares.json, .share-secret      ← liens de partage et clé de signature
-                         ├─ .session-secret                  ← clé des sessions OIDC (si SESSION_SECRET vide)
+                         ├─ .session-secret                  ← clé des sessions (si SESSION_SECRET vide)
                          ├─ .tokens.json                     ← jetons d'API et autorisations OAuth (hachés SHA-256), clé HMAC
                          ├─ .history/projets/réseau/sdn.excalidraw/<date>.excalidraw ← versions
                          └─ .trash/<horodatage>/...         ← éléments supprimés
@@ -48,19 +50,23 @@ Les schémas restent des fichiers `.excalidraw` standards : ils s'ouvrent tels q
 ## Démarrage
 
 ```bash
-cp .env.example .env        # optionnel : port, authentification (Basic ou OIDC)
+cp .env.example .env        # optionnel : port, authentification (comptes locaux ou OIDC)
 docker compose up -d --build
-# http://localhost:8080
+# http://localhost:8080 : sans ADMIN_USER, le premier compte créé à l'écran de connexion est administrateur
 ```
+
+`.env.example` est rangé en deux sections, reprises dans `docker-compose.yml` : **vBlogLib** (serveur, comptes, sessions, OIDC, OAuth MCP : variables communes aux applications vBlog) puis **Application** (propres à Excalicloud). Chaque variable y est commentée.
 
 | Variable        | Défaut   | Rôle                                                              |
 |-----------------|----------|-------------------------------------------------------------------|
 | `LISTEN_ADDR`   | `:8080`  | Adresse d'écoute                                                  |
 | `DATA_DIR`      | `/data`  | Racine des schémas                                                |
 | `MAX_BODY_MB`   | `50`     | Taille max d'un schéma (images embarquées en base64 comprises)    |
-| `AUTH_MODE`     | `local`  | `local` ou `oidc` (voir *Authentification*) |
-| `AUTH_USER` / `AUTH_PASSWORD` | vide | Mode `local` : authentification HTTP Basic si les deux sont définis, aucune sinon |
-| `OIDC_*`, `SESSION_*` | | Mode `oidc` : voir *Authentification* |
+| `AUTH_MODE`     | `local`  | `local`, `oidc`, `both` ou `none` (voir *Authentification*) |
+| `ADMIN_USER` / `ADMIN_PASSWORD` | vide | Compte administrateur local créé (ou réactivé) au démarrage ; `ADMIN_PASSWORD_FILE` pour un secret Docker |
+| `TITLE`         | `Excalidraw` | Titre par défaut de la barre et de l'écran de connexion (le titre saisi dans *Paramètres › Général* l'emporte) |
+| `REGISTRATION`  | `closed` | Inscription de comptes locaux par les visiteurs : `closed`, `approval` ou `open` (modifiable dans *Paramètres › Général*) |
+| `OIDC_*`, `SESSION_*` | | Voir *Authentification* |
 | `UPDATE_CHECK`  | `true`   | Interroge `registry.npmjs.org` pour signaler une nouvelle version d'Excalidraw (`false` : désactivé) |
 | `UPDATE_CHECK_INTERVAL` | `12h` | Intervalle entre deux vérifications (durée Go, minimum `1m`) |
 | `NPM_REGISTRY`  | `https://registry.npmjs.org` | Registre interrogé (miroir interne possible) |
@@ -78,10 +84,12 @@ Bind mount au lieu du volume nommé : `- ./data:/data` puis `chown -R 65532:6553
 
 | Mode | Comportement |
 |---|---|
-| `local` (défaut) | Authentification HTTP Basic si `AUTH_USER` et `AUTH_PASSWORD` sont définis ; sinon aucune (usage local, ou reverse proxy qui authentifie déjà). Comportement des versions précédentes. |
+| `local` (défaut) | Comptes locaux : écran de connexion intégré, mot de passe haché, gestion dans *Paramètres › Utilisateurs*. `ADMIN_USER`/`ADMIN_PASSWORD` créent l'administrateur au démarrage ; sans eux, le premier compte créé depuis l'écran de connexion l'est. |
 | `oidc` | Connexion auprès d'un fournisseur OpenID Connect (Authentik, Keycloak, Entra ID, Google, Dex…), flux *Authorization Code* + PKCE (S256). |
+| `both` | Comptes locaux et bouton OIDC sur le même écran. |
+| `none` | Aucune authentification : instance ouverte, ou reverse proxy qui authentifie déjà (Authelia, oauth2-proxy…). |
 
-Dans les deux modes, `/s/…` (liens de partage), `/api/public/…`, `/healthz` et les fichiers statiques du build restent accessibles sans authentification.
+Authentification, sessions, comptes, jetons d'API et OAuth viennent de la bibliothèque commune [vBlogLib](https://gitea.vlab.bzh/vLab-BZH/vBlogLib) (v0.4.1), partagée par les applications vBlog. Dans tous les modes, `/s/…` (liens de partage), `/api/public/…`, `/api/me`, `/api/logo`, `/healthz` et les fichiers statiques du build restent accessibles sans authentification.
 
 ### Variables du mode `oidc`
 
@@ -91,10 +99,11 @@ Dans les deux modes, `/s/…` (liens de partage), `/api/public/…`, `/healthz` 
 | `OIDC_CLIENT_ID` | requis | Identifiant du client |
 | `OIDC_CLIENT_SECRET` | vide | Secret d'un client confidentiel (`client_secret_basic`) ; vide : client public, PKCE seul. `OIDC_CLIENT_SECRET_FILE` lit le secret dans un fichier (secret Docker) |
 | `OIDC_REDIRECT_URL` | vide | URI de retour, ex. `https://draw.example.org/auth/callback` ; vide : déduite de la requête (`X-Forwarded-Proto` / `X-Forwarded-Host` du reverse proxy). La fixer est recommandé |
-| `OIDC_SCOPES` | `openid profile email` | Scopes demandés (espaces ou virgules) |
+| `OIDC_NAME` | `SSO` | Libellé du bouton de connexion |
+| `OIDC_SCOPES` | `openid profile email` | Scopes demandés (espaces ou virgules) ; ajouter `groups` si le fournisseur l'exige pour publier les groupes |
 | `OIDC_ALLOWED_GROUPS` | vide | Groupes autorisés, séparés par des virgules ; vide : tout compte authentifié par le fournisseur |
 | `OIDC_GROUPS_CLAIM` | `groups` | Claim de l'ID Token portant les groupes ; chemin pointé accepté (`realm_access.roles`) |
-| `OIDC_ADMIN_GROUPS` | vide | Groupes administrateurs, séparés par des virgules (bouclier et rôle « Administrateur » dans le menu utilisateur, recalculés à chaque connexion) |
+| `OIDC_ADMIN_GROUPS` | vide | Groupes administrateurs, séparés par des virgules (rôle « Administrateur », recalculé à chaque connexion ; sur une instance neuve sans administrateur, le premier compte OIDC le devient) |
 | `OIDC_ADMIN_EMAILS` | vide | E-mails administrateurs, séparés par des virgules (casse ignorée) |
 | `OIDC_LOGOUT` | `true` | La déconnexion ferme aussi la session chez le fournisseur (`end_session_endpoint`) |
 | `SESSION_TTL` | `24h` | Durée de session, prolongée à chaque requête passée la moitié : elle n'expire qu'après une inactivité de cet ordre (minimum `5m`) |
@@ -104,10 +113,10 @@ Fonctionnement :
 
 - Sans session, une page renvoie vers `/auth/login` et l'API répond `401` (en-tête `X-Auth-Login`, que l'interface suit). `/auth/login` redirige vers le fournisseur avec `state`, `nonce` et le défi PKCE ; au retour (`/auth/callback`), le code est échangé contre l'ID Token, dont sont vérifiés la signature (RS\*, PS\*, ES\* via le JWKS, rotation des clés comprise ; HS\* avec le secret client), l'émetteur, l'audience, l'expiration et le nonce. L'utilisateur revient sur l'URL demandée, schéma ouvert compris (`#/dossier/schema.excalidraw`).
 - La session tient dans un cookie `HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS, signé HMAC-SHA256. Il ne contient que l'identité (aucun jeton du fournisseur) et survit aux redémarrages du conteneur ; changer `SESSION_SECRET` (ou supprimer `.session-secret`) déconnecte tout le monde.
-- À droite de la barre du haut, un cartouche encadré **OIDC** suivi de l'e-mail de l'utilisateur, puis l'icône de déconnexion (nom et e-mail au survol) : elle enregistre le schéma ouvert, puis déconnecte. En mode local, le cartouche est **LOCAL** suivi du nom du compte Basic (ou de `local` sans authentification).
+- À droite de la barre du haut, le menu utilisateur (avatar, cartouche **OIDC** ou **LOCAL**, nom) donne accès aux paramètres, aux jetons d'API, aux partages et à **Se déconnecter**, qui enregistre le schéma ouvert avant de déconnecter.
 - Un compte hors de `OIDC_ALLOWED_GROUPS` reçoit une page *Accès refusé*.
-- L'arborescence commune est partagée par tous ; chaque utilisateur a en plus son espace **Personnel** et ses **Favoris** (voir *Espaces personnels et favoris*), identifiés par l'e-mail de l'ID Token (à défaut le `sub`).
-- Implémentation en bibliothèque standard Go (`internal/auth`), sans dépendance ajoutée.
+- L'arborescence commune est partagée par tous ; chaque utilisateur a en plus son espace **Personnel** et ses **Favoris** (voir *Espaces personnels et favoris*), identifiés par l'identifiant du compte (voir plus bas).
+- Implémentation vBlogLib, en bibliothèque standard Go, sans autre dépendance.
 
 #### Exemple Authentik
 
@@ -199,7 +208,7 @@ En tête de la racine de l'explorateur, deux entrées propres à l'utilisateur c
 - **Personnel** : espace privé, invisible des autres utilisateurs (liste, recherche, tags, API). Il fonctionne comme l'arborescence commune (dossiers, historique, miniatures, corbeille, partage par lien) ; on y déplace des schémas par glisser-déposer ou *Déplacer…*, dans les deux sens, avec leur historique, leurs tags et leurs liens de partage. Stockage : `DATA_DIR/.users/<id>/home/`, créé à la première connexion.
 - **Favoris** : l'étoile (menu « … » ou barre de sélection) ou un glisser-déposer sur *Favoris* crée un **lien symbolique relatif** vers le schéma d'origine dans `DATA_DIR/.users/<id>/favoris/`, sans le déplacer. Ouvrir un favori ouvre l'original ; *Supprimer* depuis Favoris retire seulement le lien. Les liens suivent les renommages et déplacements de l'original (pour tous les utilisateurs) et disparaissent quand il est supprimé ; un lien cassé par une modification hors de l'application est barré et peut être retiré. Seuls les schémas peuvent être favoris, pas les dossiers.
 
-`<id>` = e-mail OIDC en minuscules (caractères hors `[a-z0-9._@+-]` remplacés par `_`) ; en mode `local`, un seul utilisateur `local`, quel que soit le compte Basic. À la création d'un espace, les favoris communs de l'ancienne version (`.meta.json`) sont repris une fois dans les Favoris de l'utilisateur.
+`<id>` = identifiant du compte vBlogLib : le nom d'utilisateur d'un compte local, l'e-mail OIDC en minuscules (caractères hors `[a-z0-9._@+-]` remplacés par `_`), à défaut `oidc.<sub>` ; en mode `none`, un seul utilisateur `local`. À la création d'un espace, les favoris communs de l'ancienne version (`.meta.json`) sont repris une fois dans les Favoris de l'utilisateur.
 
 Le volume doit accepter les liens symboliques (ext4, xfs, btrfs, ZFS, NFS ; pas certains montages CIFS/SMB).
 
@@ -207,7 +216,7 @@ Le volume doit accepter les liens symboliques (ext4, xfs, btrfs, ZFS, NFS ; pas 
 
 Menu « … » d'un élément (ou barre de sélection pour plusieurs) : **Tags…**. Les tags sont libres (40 caractères, 20 par élément, saisis séparés par des virgules), comparés sans casse ni accents ; un tag déjà utilisé garde son écriture d'origine (`nsx` devient `NSX` s'il existe). La ligne de filtres sous la recherche liste les tags utilisés avec leur nombre d'éléments : un clic sur un tag affiche les éléments correspondants de toute l'arborescence (et de l'espace personnel), combinables avec le texte recherché. Les tags participent aussi à la recherche texte.
 
-Stockage : `DATA_DIR/.meta.json` (`{"items":{"chemin":{"tags":[…]}}}`, et `.meta.json` de chaque espace personnel), mis à jour aux renommages, déplacements, copies (tags seuls) et suppressions. Le même fichier retient pour chaque schéma son créateur et sa date de création (`createdBy`, `created`, pour les schémas créés à partir de cette version) et le dernier utilisateur qui l'a enregistré (`editedBy`, réécrit seulement quand il change). En mode `local` l'utilisateur est toujours `local` et n'est pas affiché.
+Stockage : `DATA_DIR/.meta.json` (`{"items":{"chemin":{"tags":[…]}}}`, et `.meta.json` de chaque espace personnel), mis à jour aux renommages, déplacements, copies (tags seuls) et suppressions. Le même fichier retient pour chaque schéma son créateur et sa date de création (`createdBy`, `created`, pour les schémas créés à partir de cette version) et le dernier utilisateur qui l'a enregistré (`editedBy`, réécrit seulement quand il change). En mode `none` l'utilisateur est toujours `local` et n'est pas affiché.
 
 ### Partage en lecture seule
 
@@ -216,7 +225,7 @@ Icône de partage de la barre du haut (schéma ouvert) ou menu « … » → **P
 - Jeton = `<id>.<signature>` : id aléatoire de 128 bits et HMAC-SHA256 tronqué (128 bits) par la clé du serveur. Un jeton n'est accepté que si la signature est valide, si le lien existe encore dans `DATA_DIR/.shares.json` et s'il n'a pas expiré.
 - **Révocation** lien par lien (dialogue *Partager* ou *Paramètres → Liens de partage*), ou globale avec **Tout révoquer**, qui renouvelle aussi la clé (sauf si elle est imposée par `SHARE_SECRET`).
 - Le lien suit le schéma s'il est renommé ou déplacé, et disparaît s'il est supprimé.
-- Avec l'authentification intégrée (Basic ou OIDC), seuls `/s/…`, `/api/public/…`, `/healthz` et les fichiers statiques du build (code de l'application, polices) échappent à l'authentification. Derrière un reverse proxy avec SSO, exclure de la même façon `/s/` et `/api/public/` de l'authentification du proxy. Réponses en `X-Robots-Tag: noindex`.
+- Avec l'authentification intégrée (comptes locaux ou OIDC), seuls `/s/…`, `/api/public/…`, `/healthz` et les fichiers statiques du build (code de l'application, polices) échappent à l'authentification. Derrière un reverse proxy avec SSO, exclure de la même façon `/s/` et `/api/public/` de l'authentification du proxy. Réponses en `X-Robots-Tag: noindex`.
 
 ### Historique des versions
 
@@ -250,9 +259,9 @@ Le serveur expose un [serveur MCP](https://modelcontextprotocol.io) sur `https:/
 
 `write_diagram` complète les éléments incomplets (id, seed, couleurs…) et accepte deux raccourcis de l'API *skeleton* d'Excalidraw : `"label": {"text": "…"}` sur une forme ou une flèche (texte lié, forme agrandie si le texte ne tient pas), et `"start"/"end": {"id": "…"}` sur une flèche (liaison aux formes, tracé calculé de bord à bord). Aucun outil ne supprime ni ne déplace.
 
-Chaque requête vers `/mcp` doit porter `Authorization: Bearer <jeton>`. Deux façons d'obtenir un jeton, gérées dans **Paramètres › Accès API et MCP** (liste, date de dernière utilisation, révocation) :
+Chaque requête vers `/mcp` doit porter `Authorization: Bearer <jeton>`. Deux façons d'obtenir un jeton, gérées dans **Paramètres › Jetons d'API** (liste, date de dernière utilisation, révocation) :
 
-- **Connecteur claude.ai, Claude Desktop, Claude mobile** : ces clients ne savent pas envoyer de jeton fixe (sauf en-têtes de requête, en bêta pour certaines organisations) ; ils utilisent OAuth. excalicloud embarque un petit serveur d'autorisation OAuth 2.1 (enregistrement dynamique RFC 7591, PKCE S256, rotation des jetons de rafraîchissement) adossé à la connexion existante (OIDC ou Basic) : *Paramètres › Connecteurs › Ajouter un connecteur personnalisé*, URL `https://<hôte>/mcp`, champs OAuth vides. Claude ouvre la page de connexion d'excalicloud puis une page de consentement ; l'accès apparaît ensuite dans la liste (« Connecteur autorisé (claude.ai) »). Jeton d'accès valable 1 h, autorisation expirée après 90 jours sans usage.
+- **Connecteur claude.ai, Claude Desktop, Claude mobile** : ces clients ne savent pas envoyer de jeton fixe (sauf en-têtes de requête, en bêta pour certaines organisations) ; ils utilisent OAuth. excalicloud embarque un petit serveur d'autorisation OAuth 2.1 (enregistrement dynamique RFC 7591, PKCE S256, rotation des jetons de rafraîchissement) adossé à la connexion existante (compte local ou OIDC) : *Paramètres › Connecteurs › Ajouter un connecteur personnalisé*, URL `https://<hôte>/mcp`, champs OAuth vides. Claude ouvre la page de connexion d'excalicloud puis une page de consentement ; l'accès apparaît ensuite dans la liste (« Connecteur autorisé (claude.ai) »). Jeton d'accès valable 1 h, autorisation expirée après 90 jours sans usage.
 - **Claude Code, scripts** : créer un **jeton personnel** (affiché une seule fois, sans expiration, révocable), puis :
 
 ```bash
@@ -343,14 +352,13 @@ cd frontend && npm run build && cd .. && go build -o server ./cmd/server
 Arborescence :
 
 ```
-cmd/server/main.go          serveur HTTP, SPA embarquée, choix de l'authentification, healthcheck
-internal/auth/              OIDC (PKCE, vérification de l'ID Token, JWKS) et sessions signées
+cmd/server/main.go          câblage vBlogLib (boot), routes, page à CSP, healthcheck
+cmd/server/migrate.go       reprise des données d'avant vBlogLib (comptes, jetons, titre et logo)
 internal/storage/           accès disque : sécurité des chemins, écriture atomique, ETag, corbeille, historique
 internal/storage/spaces.go  espaces personnels (.perso) et favoris par utilisateur (.favoris, liens symboliques)
 internal/storage/details.go détails de la Galerie (compteurs, versions, partages, création, dernier auteur)
 internal/api/               routes REST
-internal/tokens/            jetons d'API (hachés), authentification Bearer, serveur d'autorisation OAuth 2.1
-internal/mcp/               serveur MCP (JSON-RPC, outils, normalisation des éléments Excalidraw)
+internal/mcp/               outils MCP (sur le serveur MCP de vBlogLib), normalisation des éléments Excalidraw
 web/embed.go                embarque web/dist (produit par le build Vite)
 frontend/src/App.tsx        éditeur Excalidraw, sauvegarde auto, conflits, bibliothèque
 frontend/src/Explorer.tsx   gestionnaire de fichiers (vignettes/liste/galerie, tri, sélection multiple, glisser-déposer)
@@ -362,14 +370,25 @@ frontend/src/HistoryDialog.tsx historique : aperçu, différences, restauration
 frontend/src/TagsDialog.tsx tags d'un ou plusieurs éléments
 frontend/src/ShareDialog.tsx liens de partage d'un schéma
 frontend/src/ShareView.tsx  vue publique /s/<jeton> (lecture seule)
-frontend/src/UserMenu.tsx   cartouche oidc/local + identifiant, déconnexion (mode OIDC)
-frontend/src/ApiAccess.tsx  paramètres : adresse MCP, jetons personnels et connecteurs autorisés
+frontend/src/AppSettings.tsx onglets propres à Excalicloud dans la modale de vBlogLib (tri, Excalidraw, poubelle, partages)
 ```
+
+## Mise à jour depuis une version antérieure à vBlogLib
+
+Les données sont reprises automatiquement au premier démarrage, sans action manuelle ; garder une sauvegarde de `DATA_DIR` avant la mise à jour.
+
+- **Variables** : `AUTH_USER`/`AUTH_PASSWORD` deviennent `ADMIN_USER`/`ADMIN_PASSWORD` (les anciennes sont encore lues, avec un avertissement, et le nom est mis en minuscules). L'authentification HTTP Basic disparaît : un écran de connexion la remplace, et les scripts passent par un jeton d'API (`Authorization: Bearer exc_…`). Une instance sans `AUTH_USER` (ouverte, ou SSO porté par le proxy) doit passer `AUTH_MODE=none`.
+- **Comptes et espaces personnels** : `.users/local` est renommé au nom de `ADMIN_USER` ; en OIDC, `.users/sub-<sub>` devient `.users/oidc.<sub>` (les espaces déjà nommés par l'e-mail ne bougent pas). Les jetons d'API existants (`exc_…`) sont rattachés au nouvel identifiant et restent valides ; en OIDC, un jeton n'est accepté qu'une fois que son titulaire s'est connecté une fois (création du compte).
+- **Titre et logo** : repris dans les réglages de vBlogLib (`settings.json`, `logo`), puis retirés de `.settings.json`. `settings.json` et `logo` deviennent des noms réservés à la racine de l'arborescence.
+- **Sessions** : chacun se reconnecte une fois (nouveau format de cookie). Les autorisations OAuth des connecteurs Claude sont rattachées au nouvel identifiant comme les jetons (même fichier `.tokens.json`, même format).
+- **Reverse proxy** : supprimer toute CSP ajoutée par le proxy (voir *Sécurité*). Derrière un SSO porté par le proxy, exclure aussi `/api/logo` (logo de la page de partage) de son authentification, en plus de `/s/` et `/api/public/`.
+- **Administration** : les réglages communs (canal d'Excalidraw, poubelle, tri, révocation globale des liens) sont réservés aux administrateurs.
 
 ## Sécurité
 
 - Conteneur non-root, rootfs en lecture seule, `cap_drop: ALL`, `no-new-privileges`.
-- L'authentification Basic (`AUTH_MODE=local`) suffit pour un usage local ; en exposition réseau, utiliser `AUTH_MODE=oidc` derrière un reverse proxy TLS (Traefik, Caddy, nginx), ou un SSO porté par le proxy (Authelia, oauth2-proxy, Authentik outpost) avec `AUTH_MODE=local` et `AUTH_*` vides.
+- En exposition réseau, servir derrière un reverse proxy TLS (Traefik, Caddy, nginx) avec `PUBLIC_URL` en `https://` (cookies `Secure`) ; comptes locaux ou OIDC, ou un SSO porté par le proxy (Authelia, oauth2-proxy, Authentik outpost) avec `AUTH_MODE=none`.
+- Page d'entrée servie avec une CSP stricte à nonce (`script-src 'self'` + nonce, `wasm-unsafe-eval` pour Excalidraw) ; les snippets de *Paramètres › Intégration* reçoivent le nonce et ouvrent la CSP à leurs seules origines. Ne pas ajouter de CSP au niveau du reverse proxy : elle se cumulerait à celle-ci et bloquerait la page.
 - Écritures atomiques (fichier temporaire + `fsync` + `rename`) : pas de schéma tronqué en cas d'arrêt brutal.
 - Liens de partage : seule surface accessible sans authentification ; jetons non énumérables (id 128 bits signé HMAC), révocables, à durée limitée au choix. Un lien donne la dernière version enregistrée du schéma, images embarquées comprises.
 - Jetons d'API : 256 bits aléatoires, conservés hachés (SHA-256) dans `.tokens.json` (0600), rattachés à un utilisateur, révocables ; un jeton ne peut pas gérer les jetons. OAuth : client public avec PKCE S256 obligatoire, code à usage unique (5 min), formulaire de consentement signé (HMAC, lié à l'utilisateur), redirections limitées à `OAUTH_REDIRECT_HOSTS` et au bouclage. Le serveur MCP n'offre ni suppression ni déplacement ; un remplacement laisse la version précédente dans l'historique.
@@ -378,7 +397,7 @@ frontend/src/ApiAccess.tsx  paramètres : adresse MCP, jetons personnels et conn
 ## Limites et évolutions possibles
 
 - **Collaboration temps réel** : nécessiterait le serveur [excalidraw-room](https://github.com/excalidraw/excalidraw-room) (WebSocket) et la logique de réconciliation (`reconcileElements`) côté client.
-- **Espaces personnels en mode `local`** : un seul utilisateur (`local`) ; une identité transmise par le reverse proxy (`X-Forwarded-User`) permettrait un espace par compte sans OIDC.
+- **Espaces personnels en mode `none`** : un seul utilisateur (`local`) ; une identité transmise par le reverse proxy (`X-Forwarded-User`) permettrait un espace par compte.
 - Les schémas avec beaucoup d'images embarquées sont volumineux (base64 dans le JSON) ; ajuster `MAX_BODY_MB`.
 
 ## Licence / License

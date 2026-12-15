@@ -3,7 +3,8 @@
 # --- 1. Frontend : React + @excalidraw/excalidraw, build Vite -> /src/web/dist
 FROM node:22-alpine AS frontend
 WORKDIR /src/frontend
-COPY frontend/package.json frontend/package-lock.json ./
+# .npmrc : registre Gitea du paquet @vbloglib/ui.
+COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 # Version d'Excalidraw imposée au build (vide : celle de package-lock.json).
 # Ex. : EXCALIDRAW_VERSION=0.18.2 docker compose up -d --build
@@ -18,12 +19,17 @@ RUN npm run build
 # --- 2. Backend : binaire Go statique embarquant le frontend
 FROM golang:1.24-alpine AS backend
 WORKDIR /src
-COPY go.mod ./
+# vBlogLib vient de Gitea : téléchargement direct par git (pas de proxy Go),
+# sommes vérifiées par go.sum.
+RUN apk add --no-cache git
+ENV GOPRIVATE=gitea.vlab.bzh
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 COPY web/embed.go ./web/
 COPY --from=frontend /src/web/dist ./web/dist
-RUN --mount=type=cache,target=/root/.cache/go-build \
+RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 go test ./internal/... && \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server && \
     mkdir -p /out/data
