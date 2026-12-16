@@ -3,7 +3,7 @@ import { exportToSvg, restoreElements } from "@excalidraw/excalidraw";
 import type { BinaryFiles } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { api, basename, dirname, join, stripExt, withExt, type Version } from "./api";
-import { DownloadIcon, HistoryIcon } from "./icons";
+import { DownloadIcon, HistoryIcon } from "@vbloglib/ui";
 
 interface Props {
   path: string;

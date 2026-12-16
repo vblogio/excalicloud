@@ -237,6 +237,20 @@ button.danger:hover:not(:disabled) {
 
 /* --- Mise en page ----------------------------------------------------------- */
 
+/* Barre du haut de vBlogLib (TopBar) : toute la largeur de la grille. */
+.app > .vbl-topbar,
+.share-view > .vbl-topbar {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.share-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
 .app {
   display: grid;
   grid-template-rows: var(--topbar-h) 1fr;
@@ -288,32 +302,8 @@ button.danger:hover:not(:disabled) {
   outline: none;
 }
 
-.topbar {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem; /* marges et espacements d'Up And Down */
-  padding: 0 0.9rem;
-  padding-left: max(0.9rem, env(safe-area-inset-left));
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
-  min-width: 0;
-}
-.topbar .title {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.topbar .title .sep {
-  margin-right: 8px;
-  font-weight: 400;
-}
-
 /* Chemin du dossier affiché (ou du schéma ouvert), chaque niveau cliquable. */
-.topbar .path {
+.vbl-center .path {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -325,7 +315,7 @@ button.danger:hover:not(:disabled) {
   padding-left: 0.6rem;
   border-left: 1px solid var(--border);
 }
-.topbar .path .seg {
+.vbl-center .path .seg {
   display: flex;
   align-items: center;
   min-width: 2.5em;
@@ -335,16 +325,20 @@ button.danger:hover:not(:disabled) {
   position: relative;
   top: 2px;
 }
-.topbar .path .seg:last-child {
+.vbl-center .path .seg:last-child {
   flex-shrink: 0;
   max-width: 60%;
 }
-.topbar .path .sep {
+.vbl-center .path .sep {
   padding: 0 2px;
   color: var(--muted);
 }
-.topbar .path button,
-.topbar .path .scene-name {
+.vbl-center .path button,
+.vbl-center .path .scene-name {
+  /* block : avec l'inline-flex centré des boutons, un nom trop long était
+     rogné des deux côtés au lieu de finir par « … ». */
+  display: block;
+  text-align: left;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -358,75 +352,24 @@ button.danger:hover:not(:disabled) {
   color: var(--fg);
   border-radius: 10px;
 }
-.topbar .path button:focus:not(:focus-visible) {
+.vbl-center .path button:focus:not(:focus-visible) {
   background: transparent;
 }
-.topbar .path button:hover {
+.vbl-center .path button:hover {
   background: var(--ex-surface-high);
 }
 /* Élément courant en gras, comme dans Up And Down : le schéma ouvert, sinon le dossier affiché. */
-.topbar .path .scene-name,
-.topbar .path button.current {
+.vbl-center .path .scene-name,
+.vbl-center .path button.current {
   font-weight: 600;
 }
 
 /* Logo suivi du titre : bouton « Accueil ». */
-.brand {
-  text-decoration: none;
-  color: inherit;
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-width: 0;
-  max-width: 40%;
-  flex: none;
-  border: none;
-  background: transparent;
-  height: auto;
-  padding: 0;
-  box-shadow: none;
-  /* Même police, taille, graisse et interligne que dans Up And Down (.brand). */
-  font: 700 16px/1.45 var(--ud-font);
-  letter-spacing: normal;
-  border-radius: var(--ex-radius-lg);
-}
+
 /* Bouton de l'explorateur et logo : dimensions d'Up And Down (28 px, 32 px). */
-.topbar .menu-btn {
-  flex: none;
-  width: 28px;
-  height: 28px;
-}
-.brand .logo {
-  --logo-size: 32px;
-  box-shadow: none;
-}
-.brand-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 /* Logo stocké en 64x64 : affiché plus petit, il reste net sur écran HiDPI. */
-.logo {
-  --logo-size: 34px;
-  flex: none;
-  width: var(--logo-size);
-  height: var(--logo-size);
-  border-radius: 50%; /* masque rond */
-  object-fit: cover;
-  background: var(--bg);
-  box-shadow: 0 0 0 1px var(--border);
-}
-.logo.big {
-  --logo-size: 64px;
-}
-.topbar-tools {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-  padding-left: 4px;
-  border-left: 1px solid var(--border);
-}
+
 .status {
   font-size: 12px;
   padding: 2px 8px;
@@ -632,58 +575,14 @@ li.active > .row {
 .icon-btn.more.open {
   background: var(--ex-surface-high);
 }
-.menu-popup {
-  position: fixed;
-  z-index: 40; /* au-dessus du tiroir et du panneau flottant, sous les dialogues */
-  display: flex;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  gap: 2px;
-  min-width: 190px;
-  max-height: calc(100vh - 16px);
-  overflow-y: auto;
-  padding: 6px;
-  background: var(--panel);
-  border-radius: var(--ex-radius-lg);
-  box-shadow: var(--ex-shadow-island), 0 0 0 1px var(--border);
-}
-.menu-popup button,
-.menu-popup a {
-  justify-content: flex-start;
-  width: 100%;
-  padding: 0 0.625rem;
-  font-size: 0.8125rem;
-  background: transparent;
-  box-shadow: none;
-}
-.menu-popup button:hover:not(:disabled),
-.menu-popup a:hover,
-.menu-popup button:focus-visible,
-.menu-popup a:focus-visible {
-  background: var(--ex-surface-high);
-  outline: none;
-}
-.menu-popup .danger:hover:not(:disabled),
-.menu-popup .danger:focus-visible {
-  background: var(--ex-danger-bg);
-}
-.menu-popup hr {
-  width: 100%;
-  margin: 4px 0;
-  border: none;
-  border-top: 1px solid var(--border);
-}
-.menu-popup .size {
+
+.vbl-menu .size {
   padding: 4px 0.625rem 0;
   font-size: 11px;
 }
 @media (hover: none) {
   /* Tactile : cibles plus hautes. */
-  .menu-popup button,
-  .menu-popup a {
-    height: 2.5rem;
-  }
+  
 }
 
 /* --- Explorateur non épinglé (bureau) : panneau flottant sur le canevas ------ */
@@ -769,9 +668,8 @@ li.active > .row {
     background: rgb(0 0 0 / 0.35);
   }
   .row .meta,
-  .topbar .status,
-  .save-label,
-  .has-scene .brand-title {
+  .vbl-topbar .status,
+  .save-label {
     display: none;
   }
   .splitter,
@@ -1041,34 +939,6 @@ li.active > .row {
 }
 
 /* Dialogue « Personnaliser » */
-.customize .field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-}
-.customize .field > span {
-  font-weight: 600;
-}
-.logo-edit {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.placeholder-logo {
-  display: grid;
-  place-items: center;
-  font-size: 24px;
-}
-.logo-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-.logo-actions small {
-  flex-basis: 100%;
-}
 
 /* --- Import par glisser-déposer -------------------------------------------- */
 
@@ -1110,22 +980,8 @@ li.active > .row {
 
 /* --- Mise à jour d'Excalidraw ---------------------------------------------- */
 
-.update-btn {
-  position: relative;
-  color: var(--ex-primary);
-}
-.update-btn::after {
-  content: "";
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--warn);
-  box-shadow: 0 0 0 2px var(--ex-island);
-}
-.modal .cmd {
+.modal .cmd,
+.app-field .cmd {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1133,125 +989,53 @@ li.active > .row {
   border-radius: var(--ex-radius-lg);
   background: var(--ex-surface-low);
 }
-.modal .cmd code {
+.modal .cmd code,
+.app-field .cmd code {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
   font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-.modal .link {
+.modal .link,
+.app-field .link {
   color: var(--ex-primary);
   font-size: 13px;
 }
 
-/* Dialogue « Paramètres » : un onglet par section, une seule visible à la fois. Hauteur
-   fixe, bornée par la fenêtre, pour que la boîte ne change pas de taille d'un onglet à
-   l'autre ; seul le contenu de l'onglet défile en dernier recours, les boutons restent
-   visibles. Sur mobile, les onglets passent en ligne au-dessus du contenu et la boîte
-   prend la hauteur de l'onglet affiché. */
-.modal.settings {
-  width: min(760px, 100%);
-  height: min(480px, calc(100dvh - 32px));
-  max-height: none;
-  gap: 12px;
-}
-.settings-body {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 170px 1fr;
-  gap: 16px;
-}
-.settings-tabs {
+/* Réglages d'Excalicloud dans la modale de paramètres de vBlogLib (AppSettings.tsx). */
+.app-field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding-right: 12px;
-  border-right: 1px solid var(--border);
-}
-.settings-tabs button {
-  justify-content: flex-start;
-  width: 100%;
-  background: transparent;
-  box-shadow: none;
+  gap: 6px;
   font-size: 13px;
-  letter-spacing: normal;
 }
-.settings-tabs button.on {
-  background: var(--ex-primary-container);
-  color: var(--ex-on-primary-container);
+/* Titre de section au format de vBlogLib (.vbl-form h4). */
+.app-field > h4 {
+  margin: 0 0 0.2rem;
+  font-size: 13px;
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
 }
-.settings-tabs small {
-  margin-left: auto;
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: var(--ex-surface-low);
-  font-size: 11px;
-  line-height: 18px;
-  text-align: center;
+.vbl-form + .app-field {
+  margin-top: 1.2rem;
 }
-.settings-tabs .dot {
-  width: 7px;
-  height: 7px;
-  margin-left: auto;
-  border-radius: 50%;
-  background: var(--warn);
-}
-.settings-panel {
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-.settings-pane {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.settings-pane[hidden] {
-  display: none;
-}
-.settings-pane h4 {
-  display: none; /* redondant avec l'onglet */
-}
-.settings .radio-group {
+.app-field .radio-group {
   flex-wrap: wrap;
   max-width: 100%;
 }
-.settings .radio-group button {
+.app-field .radio-group button {
   min-width: 96px;
 }
-.settings .field .link {
+.app-field .link {
   align-self: flex-start;
 }
-.settings .modal-actions {
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+.vbl-form .app-field + .app-field,
+.app-field + .app-field {
+  margin-top: 12px;
 }
-@media (max-width: 640px) {
-  .modal.settings {
-    height: auto;
-    max-height: calc(100dvh - 32px);
-  }
-  .settings-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-    gap: 10px;
-  }
-  .settings-tabs {
-    flex-direction: row;
-    overflow-x: auto;
-    padding: 0 0 8px;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-  .settings-tabs button {
-    width: auto;
-    flex: none;
-  }
-}
+
 .modal h4 {
   margin: 6px 0 0;
   padding-top: 8px;
@@ -1266,12 +1050,14 @@ li.active > .row {
   border-top: none;
   padding-top: 0;
 }
-.modal .versions {
+.modal .versions,
+.app-field .versions {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
 }
-.modal small code {
+.modal small code,
+.app-field small code {
   font-size: 11px;
 }
 /* Choix du canal : RadioGroup d'Excalidraw. */
@@ -1537,9 +1323,7 @@ button.chip.on,
 .share-view .canvas {
   grid-area: 2 / 1;
 }
-.share-view .brand {
-  cursor: default;
-}
+
 .status.readonly {
   display: inline-flex;
   align-items: center;
@@ -1638,40 +1422,7 @@ button.chip.on,
 
 /* Utilisateur connecté (barre de titre) : bouton cartouche du mode + identifiant
    (+ bouclier administrateur), qui ouvre le menu utilisateur. */
-.whoami {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 280px;
-  height: var(--ex-btn);
-  margin: 0 2px;
-  padding: 0 6px;
-  font-size: 12px;
-  color: inherit;
-  background: transparent;
-  box-shadow: none;
-}
-.whoami:hover:not(:disabled),
-.whoami[aria-expanded="true"] {
-  background: var(--ex-surface-high);
-}
-.admin-shield {
-  display: inline-flex;
-  flex: none;
-  color: var(--ex-primary);
-}
-.menu-head {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 13rem;
-  padding: 0.35rem 0.625rem;
-  font-size: 0.8125rem;
-}
-.menu-head small {
-  font-size: 11px;
-}
+
 .about-dialog {
   width: min(440px, calc(100vw - 32px));
 }
@@ -1687,41 +1438,6 @@ button.chip.on,
 .about-list dd {
   margin: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-.auth-tag {
-  flex: none;
-  padding: 1px 6px;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  font: 600 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.auth-tag.oidc {
-  color: #0b7285;
-  background: #e3fafc;
-}
-.auth-tag.local {
-  color: #e67700;
-  background: #fff4e6;
-}
-:root[data-theme="dark"] .auth-tag.oidc {
-  color: #66d9e8;
-  background: rgb(102 217 232 / 0.12);
-}
-:root[data-theme="dark"] .auth-tag.local {
-  color: #ffc078;
-  background: rgb(255 192 120 / 0.12);
-}
-.user-id {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (max-width: 640px) {
-  .user-id {
-    display: none;
-  }
 }
 
 /* Choix de l'icône d'un dossier. */
@@ -1788,7 +1504,7 @@ button.chip.on,
   gap: 8px;
   padding: 0 6px;
 }
-.menu-popup .size.deleted {
+.vbl-menu .size.deleted {
   max-width: 260px;
   white-space: pre-line;
 }

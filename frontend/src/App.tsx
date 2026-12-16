@@ -14,19 +14,37 @@ import type {
   LibraryItems,
 } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import {
+  CloseIcon,
+  HistoryIcon,
+  InfoIcon,
+  KeyIcon,
+  LoginScreen,
+  PinIcon,
+  SaveIcon,
+  SettingsDialog,
+  SettingsIcon,
+  ShareIcon,
+  TopBar,
+  UpdateIcon,
+  sep,
+  standardTabs,
+  stdApi,
+  useTheme,
+  type Me,
+} from "@vbloglib/ui";
 import { api, ApiError, basename, dirname, label, stripExt, type Settings } from "./api";
 import { Explorer, initialView, type View } from "./Explorer";
-import { CloseIcon, HistoryIcon, MenuIcon, MoonIcon, PinIcon, SaveIcon, SettingsIcon, ShareIcon, SunIcon, UpdateIcon } from "./icons";
 import { ShareDialog } from "./ShareDialog";
 import { HistoryDialog } from "./HistoryDialog";
 import { Splitter } from "./Splitter";
-import { SettingsDialog, DEFAULT_TITLE, type Tab as SettingsTab } from "./SettingsDialog";
+import { appTabs, SortField } from "./AppSettings";
+import { DEFAULT_TITLE, THEME_KEY } from "./brand";
 import { AboutDialog } from "./AboutDialog";
 import { pendingVersion, useUpdateStatus } from "./update";
 import { storeThumb } from "./thumbs";
 import { fetchLibraryItems, libraryUrlFromHash, parseServerLibrary } from "./library";
 import { fitScene } from "./fit";
-import { UserMenu } from "./UserMenu";
 
 type Theme = "light" | "dark";
 type SaveState = "saved" | "dirty" | "saving" | "error";
@@ -60,12 +78,6 @@ const store = (key: string, value: string) => {
   }
 };
 
-const initialTheme = (): Theme => {
-  const t = load("theme");
-  if (t === "light" || t === "dark") return t;
-  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-};
-
 // Largeur de l'explorateur (bureau) : réglable par la poignée, mémorisée par navigateur.
 const DRAWER_DEFAULT = 330;
 const DRAWER_MIN = 220;
@@ -92,8 +104,32 @@ const SAVE_LABEL: Record<SaveState, string> = {
   error: "Erreur d'enregistrement",
 };
 
+/** Session (GET /api/me de vBlogLib) : écran de connexion sans utilisateur, sinon l'application. */
 export default function App() {
-  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const themeApi = useTheme(THEME_KEY);
+  const [me, setMe] = useState<Me | null>(null);
+  const [meError, setMeError] = useState<string | null>(null);
+  const reloadMe = useCallback(() => {
+    stdApi
+      .me()
+      .then((m) => {
+        setMe(m);
+        setMeError(null);
+      })
+      .catch((e) => setMeError(e instanceof Error ? e.message : String(e)));
+  }, []);
+  useEffect(reloadMe, [reloadMe]);
+
+  if (!me) return <div className="placeholder muted">{meError ?? "Chargement…"}</div>;
+  if (!me.user && me.mode !== "none") {
+    return <LoginScreen me={me} onLoggedIn={reloadMe} title={DEFAULT_TITLE} theme={themeApi} />;
+  }
+  return <Workspace me={me} reloadMe={reloadMe} themeApi={themeApi} />;
+}
+
+function Workspace({ me, reloadMe, themeApi }: { me: Me; reloadMe: () => void; themeApi: ReturnType<typeof useTheme> }) {
+  const theme = themeApi.theme;
+  const setTheme = themeApi.setTheme;
   const [library, setLibrary] = useState<LibraryItems | null>(null);
   const [scene, setScene] = useState<Scene | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
@@ -108,10 +144,10 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [drawerWidth, setDrawerWidth] = useState(initialDrawerWidth);
   const [resizing, setResizing] = useState(false);
-  const [settings, setSettings] = useState<Settings>({ title: "", logo: "", channel: "latest", trashDays: 0, sort: "name" });
+  const [settings, setSettings] = useState<Settings>({ channel: "latest", trashDays: 0, sort: "name" });
   const updateStatus = useUpdateStatus();
   const pending = pendingVersion(updateStatus, settings.channel);
-  const [customizing, setCustomizing] = useState<false | SettingsTab>(false);
+  const [customizing, setCustomizing] = useState<false | string>(false);
   const [about, setAbout] = useState(false);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [shareFor, setShareFor] = useState<string | null>(null);
@@ -418,11 +454,6 @@ export default function App() {
     return () => window.removeEventListener("beforeunload", onUnload);
   }, [saveState]);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    store("theme", theme);
-  }, [theme]);
-
   // Largeur mémorisée en fin de glissement ; réajustée si la fenêtre rétrécit.
   useEffect(() => {
     if (!resizing) store("drawerWidth", String(drawerWidth));
@@ -494,12 +525,12 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [floating]);
 
-  // Titre et logo personnalisés (partagés, stockés côté serveur).
+  // Réglages partagés de l'app (canal, poubelle, tri) ; titre et logo : /api/me.
   useEffect(() => {
     api.settings().then(setSettings).catch(console.error);
   }, []);
 
-  const appTitle = settings.title || DEFAULT_TITLE;
+  const appTitle = me.title || DEFAULT_TITLE;
   const sceneName = scene ? stripExt(basename(scene.path)) : null;
   // Chemin de la barre du haut : dossier et nom du schéma ouvert, sinon (ou Galerie
   // affichée par-dessus) dossier de l'explorateur. Premier élément vide : la racine.
@@ -560,132 +591,130 @@ export default function App() {
       className={`app ${drawerOpen ? "drawer-open" : ""} ${pinned ? "pinned" : "unpinned"} ${gallery ? "gallery" : ""} ${resizing ? "resizing" : ""} ${instant ? "instant" : ""} ${scene ? "has-scene" : ""}`}
       style={{ "--drawer-w": `${drawerWidth}px` } as CSSProperties}
     >
-      <header className="topbar">
-        <button
-          className={`ex-btn square menu-btn ${drawerOpen ? "active" : ""}`}
-          aria-label="Afficher/masquer l'explorateur"
-          aria-pressed={drawerOpen}
-          title="Explorateur"
-          onClick={() => {
+      <TopBar
+        title={appTitle}
+        logo={me.logo}
+        href="#"
+        onHome={() => browse("")}
+        sidebar={{
+          collapsed: !drawerOpen,
+          onToggle: () => {
             clearTimeout(peekTimer.current);
             peek.current = "click";
             setDrawerOpen((o) => !o);
-          }}
-        >
-          <MenuIcon />
-        </button>
-        <a
-          className="brand"
-          href="#"
-          title="Accueil"
-          onClick={(e) => {
-            e.preventDefault();
-            browse("");
-          }}
-        >
-          {settings.logo && <img className="logo" src={api.logoUrl(settings.logo)} alt="" />}
-          <span className="brand-title">{appTitle}</span>
-        </a>
-        <nav className="path" aria-label="Emplacement">
-          {pathParts.map((part, i) => {
-            const p = pathParts.slice(1, i + 1).join("/");
-            return (
-              <span key={p} className="seg">
-                {i > 0 && (
-                  <span className="sep muted" aria-hidden>
-                    /
-                  </span>
-                )}
-                <button
-                  className={!sceneShown && i === pathParts.length - 1 ? "current" : undefined}
-                  aria-current={!sceneShown && i === pathParts.length - 1 ? "page" : undefined}
-                  onClick={() => browse(p)}
-                  title={i ? `Afficher « ${label(part)} »` : "Afficher la racine"}
-                >
-                  {i ? label(part) : "Racine"}
-                </button>
+          },
+        }}
+        labels={{ sidebarShow: "Afficher l'explorateur", sidebarHide: "Masquer l'explorateur" }}
+        center={
+          <nav className="path" aria-label="Emplacement">
+            {pathParts.map((part, i) => {
+              const p = pathParts.slice(1, i + 1).join("/");
+              return (
+                <span key={p} className="seg">
+                  {i > 0 && (
+                    <span className="sep muted" aria-hidden>
+                      /
+                    </span>
+                  )}
+                  <button
+                    className={!sceneShown && i === pathParts.length - 1 ? "current" : undefined}
+                    aria-current={!sceneShown && i === pathParts.length - 1 ? "page" : undefined}
+                    onClick={() => browse(p)}
+                    title={i ? `Afficher « ${label(part)} »` : "Afficher la racine"}
+                  >
+                    {i ? label(part) : "Racine"}
+                  </button>
+                </span>
+              );
+            })}
+            {sceneShown && sceneName && (
+              <span className="seg current">
+                <span className="sep muted" aria-hidden>
+                  /
+                </span>
+                <span className="scene-name" aria-current="page" title={sceneName}>
+                  {sceneName}
+                </span>
               </span>
-            );
-          })}
-          {sceneShown && sceneName && (
-            <span className="seg current">
-              <span className="sep muted" aria-hidden>
-                /
-              </span>
-              <span className="scene-name" aria-current="page" title={sceneName}>
-                {sceneName}
-              </span>
-            </span>
-          )}
-        </nav>
-        {scene && (
-          <>
-            <span className={`status ${saveState}`}>{SAVE_LABEL[saveState]}</span>
-            <button
-              className="ex-btn"
-              onClick={() => save()}
-              disabled={saveState === "saved" || saveState === "saving"}
-              title="Enregistrer (enregistrement automatique)"
-            >
-              <SaveIcon />
-              <span className="save-label">Enregistrer</span>
-            </button>
-            <button
-              className="icon-btn"
-              aria-label="Historique des versions"
-              title="Historique des versions"
-              onClick={() => showHistory(scene.path)}
-            >
-              <HistoryIcon />
-            </button>
-            <button
-              className="icon-btn"
-              aria-label="Partager en lecture seule"
-              title="Partager en lecture seule"
-              onClick={() => save().then(() => setShareFor(scene.path))}
-            >
-              <ShareIcon />
-            </button>
-            <button
-              className="icon-btn"
-              aria-label="Fermer le schéma"
-              title="Fermer le schéma"
-              onClick={() => save().then(closeFile)}
-            >
-              <CloseIcon />
-            </button>
-          </>
-        )}
-        <div className="topbar-tools">
-          {pending && (
-            <button
-              className="icon-btn update-btn"
-              title={`Excalidraw ${pending} disponible (installée : ${__EXCALIDRAW_VERSION__}) — reconstruire l'image`}
-              aria-label={`Mise à jour d'Excalidraw disponible : ${pending}`}
-              onClick={() => setCustomizing("excalidraw")}
-            >
-              <UpdateIcon />
-            </button>
-          )}
-          <button
-            className="icon-btn"
-            aria-label={theme === "dark" ? "Passer en mode clair" : "Passer en mode sombre"}
-            title={theme === "dark" ? "Mode clair" : "Mode sombre"}
-            onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-          >
-            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-          </button>
-          <button
-            className="icon-btn"
-            aria-label="Paramètres"
-            title="Paramètres (titre, logo, version d'Excalidraw)"
-            onClick={() => setCustomizing("apparence")}
-          >
-            <SettingsIcon />
-          </button>
-          <UserMenu beforeLogout={save} onSettings={setCustomizing} onAbout={() => setAbout(true)} />
-        </div>
-      </header>
+            )}
+          </nav>
+        }
+        status={[
+          {
+            id: "update",
+            icon: <UpdateIcon />,
+            label: `Excalidraw ${pending} disponible (installée : ${__EXCALIDRAW_VERSION__}), reconstruire l'image`,
+            tone: "info",
+            hidden: !pending || !me.admin,
+            onClick: () => setCustomizing("excalidraw"),
+          },
+        ]}
+        actions={
+          scene && (
+            <>
+              <span className={`status ${saveState}`}>{SAVE_LABEL[saveState]}</span>
+              <button
+                className="vbl-btn save-btn"
+                onClick={() => save()}
+                disabled={saveState === "saved" || saveState === "saving"}
+                title="Enregistrer (enregistrement automatique)"
+              >
+                <SaveIcon />
+                <span className="save-label">Enregistrer</span>
+              </button>
+              <button
+                className="vbl-icon-btn"
+                aria-label="Historique des versions"
+                title="Historique des versions"
+                onClick={() => showHistory(scene.path)}
+              >
+                <HistoryIcon />
+              </button>
+              <button
+                className="vbl-icon-btn"
+                aria-label="Partager en lecture seule"
+                title="Partager en lecture seule"
+                onClick={() => save().then(() => setShareFor(scene.path))}
+              >
+                <ShareIcon />
+              </button>
+              <button
+                className="vbl-icon-btn"
+                aria-label="Fermer le schéma"
+                title="Fermer le schéma"
+                onClick={() => save().then(closeFile)}
+              >
+                <CloseIcon />
+              </button>
+            </>
+          )
+        }
+        theme={themeApi}
+        onSettings={() => setCustomizing(me.admin ? "general" : me.mode === "none" ? "shares" : "account")}
+        user={
+          me.user
+            ? {
+                user: {
+                  name: me.user.name,
+                  email: me.user.email,
+                  id: me.user.id,
+                  admin: me.admin,
+                  pending: me.pending,
+                  mode: me.user.provider,
+                },
+                entries: [
+                  { id: "settings", label: "Paramètres", icon: <SettingsIcon />, onClick: () => setCustomizing(me.admin ? "general" : "account") },
+                  { id: "tokens", label: "Jetons d'API", icon: <KeyIcon />, onClick: () => setCustomizing("tokens") },
+                  { id: "shares", label: "Mes partages", icon: <ShareIcon />, onClick: () => setCustomizing("shares") },
+                  sep("s1"),
+                  { id: "about", label: "À propos", icon: <InfoIcon />, onClick: () => setAbout(true) },
+                ],
+                logoutHref: me.logout,
+                beforeLogout: save,
+              }
+            : undefined
+        }
+      />
 
       <aside className="drawer" onMouseEnter={peekCancel} onMouseLeave={peekLeave}>
         <Explorer
@@ -777,11 +806,26 @@ export default function App() {
 
       {customizing && (
         <SettingsDialog
-          settings={settings}
-          update={updateStatus}
           initialTab={customizing}
-          onChange={setSettings}
           onClose={() => setCustomizing(false)}
+          tabs={[
+            ...standardTabs({
+              me,
+              onChanged: reloadMe,
+              tokens: {
+                mcpPath: "/mcp",
+                intro: "Pour l'API REST et le serveur MCP (Claude Code, connecteur Claude, scripts).",
+                example: (t, origin) => `curl -H "Authorization: Bearer ${t}" "${origin}/api/list?path="`,
+              },
+              general: {
+                children: (
+                  <SortField settings={settings} onChange={setSettings} onError={(m) => m && console.error(m)} />
+                ),
+              },
+              integration: true,
+            }),
+            ...appTabs({ settings, onChange: setSettings, admin: me.admin, update: updateStatus }),
+          ]}
         />
       )}
 

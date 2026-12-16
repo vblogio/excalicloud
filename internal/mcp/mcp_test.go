@@ -16,13 +16,13 @@ func newServer(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Server{
+	return New(Config{
 		Spaces:  storage.NewSpaces(st),
 		User:    func(*http.Request) string { return "a@x.fr" },
 		BaseURL: func(*http.Request) string { return "https://ex.test" },
 		MaxBody: 1 << 20,
 		Version: "test",
-	}
+	})
 }
 
 func rpc(t *testing.T, h http.Handler, method string, params any) map[string]any {
@@ -58,14 +58,14 @@ func TestProtocol(t *testing.T) {
 	if r["protocolVersion"] != "2025-06-18" || r["capabilities"].(map[string]any)["tools"] == nil {
 		t.Fatalf("initialize = %v", r)
 	}
-	if v := rpc(t, h, "initialize", map[string]any{"protocolVersion": "1999-01-01"})["result"].(map[string]any)["protocolVersion"]; v != protocolVersions[0] {
+	if v := rpc(t, h, "initialize", map[string]any{"protocolVersion": "1999-01-01"})["result"].(map[string]any)["protocolVersion"]; v != "2025-11-25" {
 		t.Fatalf("version inconnue → %v", v)
 	}
 	tl := rpc(t, h, "tools/list", nil)["result"].(map[string]any)["tools"].([]any)
-	if len(tl) != len(handlers) {
+	if len(tl) != len(tools) || len(tools) != len(handlers) {
 		t.Fatalf("%d outils", len(tl))
 	}
-	if e := rpc(t, h, "nope", nil)["error"].(map[string]any); e["code"].(float64) != errMethod {
+	if e := rpc(t, h, "nope", nil)["error"].(map[string]any); e["code"].(float64) != -32601 {
 		t.Fatalf("méthode inconnue : %v", e)
 	}
 	// Notification : 202 sans corps ; GET : 405.

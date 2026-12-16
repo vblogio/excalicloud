@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, basename, stripExt, type Share } from "./api";
-import { CopyIcon, ShareIcon, TrashIcon } from "./icons";
+import { CopyIcon, ShareIcon, TrashIcon } from "@vbloglib/ui";
 
 interface Props {
   path: string;

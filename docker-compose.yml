@@ -13,52 +13,44 @@ services:
 #    ports:
 #      - "${EXCALIDRAW_PORT:-8080}:8080"
     environment:
-      # Authentification : local (Basic avec AUTH_USER/AUTH_PASSWORD, aucune si
-      # vides, ex. derrière un reverse proxy avec SSO) ou oidc (OIDC_* ci-dessous).
+      # ======================================================================
+      # vBlogLib : serveur, authentification, sessions, OIDC (détail dans .env.example)
+      # ======================================================================
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      OAUTH_REDIRECT_HOSTS: ${OAUTH_REDIRECT_HOSTS:-claude.ai,claude.com}
+      TITLE: ${TITLE:-Excalidraw}
+      # local, oidc, both ou none (reverse proxy qui authentifie).
       AUTH_MODE: ${AUTH_MODE:-local}
-      AUTH_USER: ${AUTH_USER:-}
-      AUTH_PASSWORD: ${AUTH_PASSWORD:-}
-      # Mode oidc : fournisseur OpenID Connect (Authentik, Keycloak...). Client
-      # confidentiel (secret) ou public (PKCE seul) ; URI de redirection à
-      # déclarer chez le fournisseur : https://<hôte>/auth/callback.
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SESSION_TTL: ${SESSION_TTL:-24h}
+      # Administrateur créé au démarrage (remplacent AUTH_USER / AUTH_PASSWORD).
+      ADMIN_USER: ${ADMIN_USER:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      REGISTRATION: ${REGISTRATION:-closed}
+      PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-10}
+      # OIDC : URI de redirection à déclarer chez le fournisseur : https://<hôte>/auth/callback.
+      OIDC_NAME: ${OIDC_NAME:-SSO}
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-      # Vide : déduite de la requête (en-têtes X-Forwarded-* du reverse proxy).
       OIDC_REDIRECT_URL: ${OIDC_REDIRECT_URL:-}
       OIDC_SCOPES: ${OIDC_SCOPES:-openid profile email}
-      # Groupes autorisés, séparés par des virgules (vide : tout compte authentifié).
-      OIDC_ALLOWED_GROUPS: ${OIDC_ALLOWED_GROUPS:-}
       OIDC_GROUPS_CLAIM: ${OIDC_GROUPS_CLAIM:-groups}
-      # Administrateurs (bouclier dans le menu utilisateur) : groupes et/ou e-mails.
+      OIDC_ALLOWED_GROUPS: ${OIDC_ALLOWED_GROUPS:-}
       OIDC_ADMIN_GROUPS: ${OIDC_ADMIN_GROUPS:-}
       OIDC_ADMIN_EMAILS: ${OIDC_ADMIN_EMAILS:-}
-      # Déconnexion propagée au fournisseur (end_session_endpoint).
       OIDC_LOGOUT: ${OIDC_LOGOUT:-true}
-      # Session : durée d'inactivité max, clé de signature des cookies (16 car.
-      # min. ; vide : clé aléatoire générée dans DATA_DIR/.session-secret).
-      SESSION_TTL: ${SESSION_TTL:-24h}
-      SESSION_SECRET: ${SESSION_SECRET:-}
-      # Taille max d'un schéma (images embarquées en base64 comprises).
+      # ======================================================================
+      # Application : Excalicloud
+      # ======================================================================
       MAX_BODY_MB: ${MAX_BODY_MB:-50}
-      # Icône « mise à jour d'Excalidraw disponible » (interroge registry.npmjs.org).
-      UPDATE_CHECK: ${UPDATE_CHECK:-true}
-      UPDATE_CHECK_INTERVAL: ${UPDATE_CHECK_INTERVAL:-12h}
-      # Historique des versions (DATA_DIR/.history) : versions gardées par schéma
-      # (0 : désactivé), écart minimal entre deux versions, âge max (0 : illimité).
       HISTORY_KEEP: ${HISTORY_KEEP:-50}
       HISTORY_INTERVAL: ${HISTORY_INTERVAL:-10m}
       HISTORY_MAX_AGE: ${HISTORY_MAX_AGE:-0}
-      # Clé de signature des liens de partage /s/<jeton> (16 caractères min.).
-      # Vide : clé aléatoire générée dans DATA_DIR/.share-secret.
       SHARE_SECRET: ${SHARE_SECRET:-}
-      # URL publique (ex. https://excalicloud.example.org) : identifiant de la
-      # ressource OAuth du serveur MCP (<PUBLIC_URL>/mcp). Vide : origine de
-      # OIDC_REDIRECT_URL, sinon déduite des en-têtes X-Forwarded-*.
-      PUBLIC_URL: ${PUBLIC_URL:-}
-      # Hôtes autorisés pour les retours OAuth des connecteurs MCP (https) ;
-      # localhost (Claude Code) est toujours accepté.
-      OAUTH_REDIRECT_HOSTS: ${OAUTH_REDIRECT_HOSTS:-claude.ai,claude.com}
+      UPDATE_CHECK: ${UPDATE_CHECK:-true}
+      UPDATE_CHECK_INTERVAL: ${UPDATE_CHECK_INTERVAL:-12h}
+      NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
     volumes:
       # Volume nommé : les droits (uid 65532) sont hérités de l'image.
       # Pour un bind mount (ex. ./data:/data), faire `chown -R 65532:65532 ./data`.

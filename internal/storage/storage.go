@@ -16,6 +16,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -84,6 +85,11 @@ type Store struct {
 	shareKey []byte     // clé HMAC ; nil : pas encore chargée
 	fixedKey bool       // clé imposée par SHARE_SECRET
 	keyFrom  *Store     // espace personnel : clé de signature du Store principal
+
+	// Reserved : noms interdits à la racine (fichiers écrits par vBlogLib dans
+	// DATA_DIR, ex. settings.json et logo). Un dossier préexistant de ce nom
+	// reste accessible.
+	Reserved []string
 }
 
 // New crée le répertoire racine si besoin et renvoie un Store.
@@ -129,6 +135,11 @@ func (s *Store) resolve(rel string) (string, string, error) {
 		return "", "", err
 	}
 	abs := filepath.Join(s.root, filepath.FromSlash(c))
+	if top, _, _ := strings.Cut(c, "/"); slices.Contains(s.Reserved, top) {
+		if fi, err := os.Lstat(filepath.Join(s.root, top)); err != nil || !fi.IsDir() {
+			return "", "", fmt.Errorf("%w : nom réservé %q", ErrInvalidPath, top)
+		}
+	}
 	probe := abs
 	for {
 		real, err := filepath.EvalSymlinks(probe)

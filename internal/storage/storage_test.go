@@ -193,3 +193,30 @@ func TestThumbs(t *testing.T) {
 		t.Fatalf("miniature périmée servie : %v", err)
 	}
 }
+
+// Les fichiers de vBlogLib à la racine (settings.json, logo) ne peuvent pas
+// être remplacés par un dossier ou un schéma ; un dossier préexistant reste accessible.
+func TestReserved(t *testing.T) {
+	s := newStore(t)
+	if _, err := s.Mkdir("ancien/logo"); err != nil {
+		t.Fatal(err)
+	}
+	s.Reserved = []string{"settings.json", "logo", "ancien"}
+	if err := os.WriteFile(filepath.Join(s.root, "logo"), []byte("png"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"logo", "logo/x", "settings.json"} {
+		if _, err := s.Mkdir(p); !errors.Is(err, ErrInvalidPath) {
+			t.Errorf("%s : %v", p, err)
+		}
+	}
+	if _, err := s.Mkdir("ancien/sous"); err != nil {
+		t.Errorf("dossier préexistant : %v", err)
+	}
+	if _, err := s.Mkdir("projets/logo"); err != nil {
+		t.Errorf("hors racine : %v", err)
+	}
+	if e, _ := s.List(""); len(e) != 2 {
+		t.Errorf("liste : %+v", e)
+	}
+}
