@@ -28,10 +28,12 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 COPY web/embed.go ./web/
+# Numéro de version affiché (écran de connexion, À propos, journaux) : fichier VERSION.
+COPY VERSION ./
 COPY --from=frontend /src/web/dist ./web/dist
 RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 go test ./internal/... && \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server && \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$(cat VERSION)" -o /out/server ./cmd/server && \
     mkdir -p /out/data
 
 # --- 3. Image finale : distroless, non-root (uid 65532)

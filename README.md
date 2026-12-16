@@ -400,6 +400,10 @@ Les données sont reprises automatiquement au premier démarrage, sans action ma
 - **Espaces personnels en mode `none`** : un seul utilisateur (`local`) ; une identité transmise par le reverse proxy (`X-Forwarded-User`) permettrait un espace par compte.
 - Les schémas avec beaucoup d'images embarquées sont volumineux (base64 dans le JSON) ; ajuster `MAX_BODY_MB`.
 
+## Versions
+
+Le numéro de version est dans le fichier `VERSION` (lu au build de l'image, affiché sur l'écran de connexion, dans *À propos* et au démarrage) et en tag Git `vX.Y.Z`. v1.5.0 : passage sur la bibliothèque commune vBlogLib v0.4.1.
+
 ## Licence / License
 
 **Français.** Le code d'Excalicloud est publié sous licence MIT : voir [`LICENSE`](LICENSE) (texte qui fait foi, en anglais) et sa traduction informative [`LICENSE.fr.md`](LICENSE.fr.md). Ce projet est indépendant : il n'est ni affilié à Excalidraw ou Excalidraw s.r.o., ni approuvé ou soutenu par eux. « Excalidraw » est une marque de son titulaire, citée uniquement pour indiquer la compatibilité. Le projet intègre et redistribue des composants tiers sous leurs propres licences, notamment Excalidraw (MIT), les icônes Papicons et Tabler (MIT) et les polices fournies avec Excalidraw (SIL Open Font License 1.1, MIT) : la liste complète et les notices figurent dans [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
