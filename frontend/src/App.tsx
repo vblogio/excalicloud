@@ -36,6 +36,7 @@ import {
 import { api, ApiError, basename, dirname, label, stripExt, type Settings } from "./api";
 import { Explorer, initialView, type View } from "./Explorer";
 import { ShareDialog } from "./ShareDialog";
+import { Logo } from "./Logo";
 import { HistoryDialog } from "./HistoryDialog";
 import { Splitter } from "./Splitter";
 import { appTabs, SortField } from "./AppSettings";
@@ -119,10 +120,20 @@ export default function App() {
       .catch((e) => setMeError(e instanceof Error ? e.message : String(e)));
   }, []);
   useEffect(reloadMe, [reloadMe]);
+  // L'icône de l'onglet suit le logo personnalisé, et revient au badge quand il est supprimé.
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) return;
+    link.href = me?.logo ?? "/favicon.svg";
+    if (me?.logo) link.removeAttribute("type");
+    else link.type = "image/svg+xml";
+  }, [me?.logo]);
 
   if (!me) return <div className="placeholder muted">{meError ?? "Chargement…"}</div>;
   if (!me.user && me.mode !== "none") {
-    return <LoginScreen me={me} onLoggedIn={reloadMe} title={DEFAULT_TITLE} theme={themeApi} />;
+    return (
+      <LoginScreen me={me} onLoggedIn={reloadMe} title={DEFAULT_TITLE} logo={me.logo ?? <Logo dark={themeApi.theme === "dark"} />} theme={themeApi} />
+    );
   }
   return <Workspace me={me} reloadMe={reloadMe} themeApi={themeApi} />;
 }
@@ -593,7 +604,7 @@ function Workspace({ me, reloadMe, themeApi }: { me: Me; reloadMe: () => void; t
     >
       <TopBar
         title={appTitle}
-        logo={me.logo}
+        logo={me.logo ?? <Logo dark={themeApi.theme === "dark"} />}
         href="#"
         onHome={() => browse("")}
         sidebar={{

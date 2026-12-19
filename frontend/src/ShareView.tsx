@@ -4,6 +4,7 @@ import type { AppState, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } fr
 import { api, type PublicScene } from "./api";
 import { DEFAULT_TITLE, THEME_KEY } from "./brand";
 import { fitScene } from "./fit";
+import { Logo } from "./Logo";
 import { DownloadIcon, EyeIcon, TopBar, useTheme } from "@vbloglib/ui";
 
 /** Vue publique d'un schéma partagé (/s/<jeton>) : lecture seule, sans explorateur. */
@@ -58,7 +59,7 @@ export function ShareView({ token }: { token: string }) {
     <div className="share-view">
       <TopBar
         title={title}
-        logo={data?.logo || undefined}
+        logo={data?.logo || <Logo dark={theme === "dark"} />}
         center={
           data && (
             <span className="share-name" title={data.name}>
