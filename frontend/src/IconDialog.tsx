@@ -1,3 +1,4 @@
+import { useBackdropClose } from "@vbloglib/ui";
 import { useEffect, useState } from "react";
 import { api, type Entry } from "./api";
 import { FOLDER_ICONS, FolderGlyph } from "./folderIcons";
@@ -12,6 +13,7 @@ interface Props {
 
 /** Choix de l'icône d'un ou plusieurs dossiers (partagée par tous les utilisateurs). */
 export function IconDialog({ items, onChanged, onClose }: Props) {
+  const backdrop = useBackdropClose(onClose);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Icône commune aux dossiers (sinon aucune n'est marquée).
@@ -58,7 +60,7 @@ export function IconDialog({ items, onChanged, onClose }: Props) {
   );
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className="modal icon-dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h3>{title}</h3>
         <div className="folder-icon-grid">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, basename, dirname, join, label, type Entry } from "./api";
-import { FolderIcon, FolderPlusIcon } from "@vbloglib/ui";
+import { FolderIcon, FolderPlusIcon, useBackdropClose } from "@vbloglib/ui";
 
 interface Props {
   /** Éléments à déplacer. */
@@ -12,6 +12,7 @@ interface Props {
 
 /** Sélecteur de dossier de destination (utilisable au doigt comme à la souris). */
 export function MoveDialog({ paths, startDir, onCancel, onConfirm }: Props) {
+  const backdrop = useBackdropClose(onCancel);
   const [dir, setDir] = useState(startDir);
   const [folders, setFolders] = useState<Entry[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +54,7 @@ export function MoveDialog({ paths, startDir, onCancel, onConfirm }: Props) {
     paths.length === 1 ? `Déplacer « ${basename(paths[0])} »` : `Déplacer ${paths.length} éléments`;
 
   return (
-    <div className="modal-backdrop" onClick={onCancel}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h3>{title}</h3>
         <nav className="crumbs">

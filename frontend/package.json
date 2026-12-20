@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
-    "@vbloglib/ui": "0.4.2",
+    "@vbloglib/ui": "0.8.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

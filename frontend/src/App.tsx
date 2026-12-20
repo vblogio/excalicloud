@@ -17,7 +17,6 @@ import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/ty
 import {
   CloseIcon,
   HistoryIcon,
-  InfoIcon,
   KeyIcon,
   LoginScreen,
   PinIcon,
@@ -27,7 +26,6 @@ import {
   ShareIcon,
   TopBar,
   UpdateIcon,
-  sep,
   standardTabs,
   stdApi,
   useTheme,
@@ -41,7 +39,7 @@ import { HistoryDialog } from "./HistoryDialog";
 import { Splitter } from "./Splitter";
 import { appTabs, SortField } from "./AppSettings";
 import { DEFAULT_TITLE, THEME_KEY } from "./brand";
-import { AboutDialog } from "./AboutDialog";
+import { AboutText } from "./AboutDialog";
 import { pendingVersion, useUpdateStatus } from "./update";
 import { storeThumb } from "./thumbs";
 import { fetchLibraryItems, libraryUrlFromHash, parseServerLibrary } from "./library";
@@ -159,7 +157,6 @@ function Workspace({ me, reloadMe, themeApi }: { me: Me; reloadMe: () => void; t
   const updateStatus = useUpdateStatus();
   const pending = pendingVersion(updateStatus, settings.channel);
   const [customizing, setCustomizing] = useState<false | string>(false);
-  const [about, setAbout] = useState(false);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [shareFor, setShareFor] = useState<string | null>(null);
   const [browseDir, setBrowseDir] = useState(""); // dossier affiché par l'explorateur
@@ -717,9 +714,9 @@ function Workspace({ me, reloadMe, themeApi }: { me: Me; reloadMe: () => void; t
                   { id: "settings", label: "Paramètres", icon: <SettingsIcon />, onClick: () => setCustomizing(me.admin ? "general" : "account") },
                   { id: "tokens", label: "Jetons d'API", icon: <KeyIcon />, onClick: () => setCustomizing("tokens") },
                   { id: "shares", label: "Mes partages", icon: <ShareIcon />, onClick: () => setCustomizing("shares") },
-                  sep("s1"),
-                  { id: "about", label: "À propos", icon: <InfoIcon />, onClick: () => setAbout(true) },
                 ],
+                // « À propos » de vBlogLib (versions de l'app et de la lib) avec les lignes d'Excalicloud.
+                about: { logo: me.logo ?? <Logo dark={themeApi.theme === "dark"} />, children: <AboutText title={appTitle} /> },
                 logoutHref: me.logout,
                 beforeLogout: save,
               }
@@ -840,7 +837,6 @@ function Workspace({ me, reloadMe, themeApi }: { me: Me; reloadMe: () => void; t
         />
       )}
 
-      {about && <AboutDialog title={appTitle} onClose={() => setAbout(false)} />}
     </div>
   );
 }

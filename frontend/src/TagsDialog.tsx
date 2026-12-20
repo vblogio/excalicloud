@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, basename, stripExt, type Entry, type TagCount } from "./api";
-import { CloseIcon, TagIcon } from "@vbloglib/ui";
+import { CloseIcon, TagIcon, useBackdropClose } from "@vbloglib/ui";
 
 interface Props {
   /** Éléments concernés, avec leurs tags actuels. */
@@ -16,6 +16,7 @@ const key = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase
 
 /** Ajout et retrait de tags sur un ou plusieurs éléments. */
 export function TagsDialog({ items, known, onChanged, onClose }: Props) {
+  const backdrop = useBackdropClose(onClose);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +67,7 @@ export function TagsDialog({ items, known, onChanged, onClose }: Props) {
       : `Tags · ${items.length} éléments`;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className="modal tags-dialog" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h3>{title}</h3>
 

@@ -89,7 +89,7 @@ Bind mount au lieu du volume nommé : `- ./data:/data` puis `chown -R 65532:6553
 | `both` | Comptes locaux et bouton OIDC sur le même écran. |
 | `none` | Aucune authentification : instance ouverte, ou reverse proxy qui authentifie déjà (Authelia, oauth2-proxy…). |
 
-Authentification, sessions, comptes, jetons d'API et OAuth viennent de la bibliothèque commune [vBlogLib](https://gitea.vlab.bzh/vLab-BZH/vBlogLib) (v0.4.1), partagée par les applications vBlog. Dans tous les modes, `/s/…` (liens de partage), `/api/public/…`, `/api/me`, `/api/logo`, `/healthz` et les fichiers statiques du build restent accessibles sans authentification.
+Authentification, sessions, comptes, jetons d'API et OAuth viennent de la bibliothèque commune [vBlogLib](https://gitea.vlab.bzh/vLab-BZH/vBlogLib) (v0.8.0), partagée par les applications vBlog. Dans tous les modes, `/s/…` (liens de partage), `/api/public/…`, `/api/me`, `/api/logo`, `/healthz` et les fichiers statiques du build restent accessibles sans authentification.
 
 ### Variables du mode `oidc`
 
@@ -403,7 +403,7 @@ Les données sont reprises automatiquement au premier démarrage, sans action ma
 
 ## Versions
 
-Le numéro de version est dans le fichier `VERSION` (lu au build de l'image, affiché sur l'écran de connexion, dans *À propos* et au démarrage) et en tag Git `vX.Y.Z`. v1.5.0 : passage sur la bibliothèque commune vBlogLib v0.4.1.
+Le numéro de version est dans le fichier `VERSION` (lu au build de l'image, affiché sur l'écran de connexion, dans *À propos* et au démarrage) et en tag Git `vX.Y.Z`. v1.5.0 : passage sur la bibliothèque commune vBlogLib v0.4.1. v1.6.0 : vBlogLib v0.8.0 (fenêtre « À propos » de la lib avec les versions, libellés et texte d'accueil de l'écran de connexion réglables dans Paramètres > Général, échéance des jetons d'API).
 
 ## Licence / License
 

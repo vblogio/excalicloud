@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, basename, stripExt, type Share } from "./api";
-import { CopyIcon, ShareIcon, TrashIcon } from "@vbloglib/ui";
+import { CopyIcon, ShareIcon, TrashIcon, useBackdropClose } from "@vbloglib/ui";
 
 interface Props {
   path: string;
@@ -21,6 +21,7 @@ export const fmtExpiry = (s: Share) =>
 
 /** Liens de partage en lecture seule d'un schéma. */
 export function ShareDialog({ path, onClose }: Props) {
+  const backdrop = useBackdropClose(onClose);
   const [links, setLinks] = useState<Share[] | null>(null);
   const [days, setDays] = useState(7);
   const [busy, setBusy] = useState(false);
@@ -65,7 +66,7 @@ export function ShareDialog({ path, onClose }: Props) {
     });
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className="modal share-dialog" role="dialog" aria-modal="true" aria-label={`Partager ${name}`} onClick={(e) => e.stopPropagation()}>
         <h3>Partager · {name}</h3>
         <small className="muted">

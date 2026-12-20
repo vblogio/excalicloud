@@ -3,7 +3,7 @@ import { exportToSvg, restoreElements } from "@excalidraw/excalidraw";
 import type { BinaryFiles } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { api, basename, dirname, join, stripExt, withExt, type Version } from "./api";
-import { DownloadIcon, HistoryIcon } from "@vbloglib/ui";
+import { DownloadIcon, HistoryIcon, useBackdropClose } from "@vbloglib/ui";
 
 interface Props {
   path: string;
@@ -89,6 +89,7 @@ function diff(older: Scene, now: Scene) {
 
 /** Historique d'un schéma : aperçu, comparaison avec l'état actuel, restauration. */
 export function HistoryDialog({ path, theme, onRestore, onCopied, onClose }: Props) {
+  const backdrop = useBackdropClose(onClose);
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<View>("diff");
@@ -209,7 +210,7 @@ export function HistoryDialog({ path, theme, onRestore, onCopied, onClose }: Pro
     });
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div
         className="modal history"
         role="dialog"

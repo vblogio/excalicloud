@@ -1423,9 +1423,6 @@ button.chip.on,
 /* Utilisateur connecté (barre de titre) : bouton cartouche du mode + identifiant
    (+ bouclier administrateur), qui ouvre le menu utilisateur. */
 
-.about-dialog {
-  width: min(440px, calc(100vw - 32px));
-}
 .about-list {
   display: grid;
   grid-template-columns: max-content 1fr;

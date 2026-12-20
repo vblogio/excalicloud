@@ -154,6 +154,7 @@ func main() {
 	// /api/tokens, /oauth/*, /.well-known/*.
 	ts := st.TokenServer("Excalicloud", "lire et modifier vos schémas.", "/mcp")
 	std := st.API(version)
+	std.Homepage = "https://gitea.vlab.bzh/vLab-BZH/excalicloud"
 	mux := http.NewServeMux()
 	st.Register(mux)
 	std.Register(mux)
