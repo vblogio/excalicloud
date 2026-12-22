@@ -78,6 +78,10 @@ docker compose up -d --build
 
 Bind mount au lieu du volume nommé : `- ./data:/data` puis `chown -R 65532:65532 ./data`.
 
+Derrière Traefik (ou tout reverse proxy), renseigner `TRUSTED_PROXIES` (`172.16.0.0/12` dans `.env.example`, à vérifier sur l'hôte) : sans lui, les en-têtes `X-Forwarded-*` sont crus d'où qu'ils viennent. Les autres variables communes (langue, délais HTTP, HSTS, durée de vie absolue des sessions, échéance par défaut des jetons, clé maître, SMTP, relances des comptes non validés) sont commentées dans `.env.example`.
+
+**Construction sans identifiant.** vBlogLib est un dépôt privé ; le module Go est livré dans `goproxy/` (format GOPROXY, à la version exacte de `go.mod`) et le build Docker le lit là, sans accès git ni secret : `git pull` puis `docker compose up -d --build` suffisent. `go.sum` reste vérifié. La construction s'arrête avec un message clair si `goproxy/`, `go.mod` et `@vbloglib/ui` (`frontend/package.json`) ne portent pas la même version.
+
 ## Authentification
 
 `AUTH_MODE` choisit le mode :
@@ -89,7 +93,7 @@ Bind mount au lieu du volume nommé : `- ./data:/data` puis `chown -R 65532:6553
 | `both` | Comptes locaux et bouton OIDC sur le même écran. |
 | `none` | Aucune authentification : instance ouverte, ou reverse proxy qui authentifie déjà (Authelia, oauth2-proxy…). |
 
-Authentification, sessions, comptes, jetons d'API et OAuth viennent de la bibliothèque commune [vBlogLib](https://gitea.vlab.bzh/vLab-BZH/vBlogLib) (v0.8.0), partagée par les applications vBlog. Dans tous les modes, `/s/…` (liens de partage), `/api/public/…`, `/api/me`, `/api/logo`, `/healthz` et les fichiers statiques du build restent accessibles sans authentification.
+Authentification, sessions, comptes, jetons d'API et OAuth viennent de la bibliothèque commune [vBlogLib](https://gitea.vlab.bzh/vLab-BZH/vBlogLib) (v0.10.1), partagée par les applications vBlog. Dans tous les modes, `/s/…` (liens de partage), `/api/public/…`, `/api/me`, `/api/logo`, `/healthz` et les fichiers statiques du build restent accessibles sans authentification.
 
 ### Variables du mode `oidc`
 
@@ -103,11 +107,12 @@ Authentification, sessions, comptes, jetons d'API et OAuth viennent de la biblio
 | `OIDC_SCOPES` | `openid profile email` | Scopes demandés (espaces ou virgules) ; ajouter `groups` si le fournisseur l'exige pour publier les groupes |
 | `OIDC_ALLOWED_GROUPS` | vide | Groupes autorisés, séparés par des virgules ; vide : tout compte authentifié par le fournisseur |
 | `OIDC_GROUPS_CLAIM` | `groups` | Claim de l'ID Token portant les groupes ; chemin pointé accepté (`realm_access.roles`) |
-| `OIDC_ADMIN_GROUPS` | vide | Groupes administrateurs, séparés par des virgules (rôle « Administrateur », recalculé à chaque connexion ; sur une instance neuve sans administrateur, le premier compte OIDC le devient) |
+| `OIDC_ADMIN_GROUPS` | vide | Groupes administrateurs, séparés par des virgules. Renseignés (ou `OIDC_ADMIN_EMAILS`), ils sont la seule source du rôle admin des comptes OIDC, réévalué à chaque connexion : pas d'administrateur d'amorçage, et un compte sorti du groupe est rétrogradé, même le dernier. Vides : le premier compte OIDC devient administrateur, le rôle se gère dans l'onglet Utilisateurs |
 | `OIDC_ADMIN_EMAILS` | vide | E-mails administrateurs, séparés par des virgules (casse ignorée) |
 | `OIDC_LOGOUT` | `true` | La déconnexion ferme aussi la session chez le fournisseur (`end_session_endpoint`) |
 | `SESSION_TTL` | `24h` | Durée de session, prolongée à chaque requête passée la moitié : elle n'expire qu'après une inactivité de cet ordre (minimum `5m`) |
-| `SESSION_SECRET` | vide | Clé de signature des cookies (16 caractères min.) ; vide : clé aléatoire générée dans `DATA_DIR/.session-secret` |
+| `SESSION_MAX_AGE` | vide | Durée de vie absolue d'une session, quelle que soit l'activité ; vide : 12 h en OIDC (reconnexion sans interaction si la session du fournisseur est encore ouverte, groupes relus), illimitée pour un compte local ; `0` : illimitée |
+| `SESSION_SECRET` | vide | Clé de signature des cookies (16 caractères min.) ; vide : clé aléatoire générée dans `DATA_DIR/.session-secret` (préférer `SESSION_SECRET_FILE` hors de `DATA_DIR`) |
 
 Fonctionnement :
 
@@ -263,14 +268,14 @@ Le serveur expose un [serveur MCP](https://modelcontextprotocol.io) sur `https:/
 Chaque requête vers `/mcp` doit porter `Authorization: Bearer <jeton>`. Deux façons d'obtenir un jeton, gérées dans **Paramètres › Jetons d'API** (liste, date de dernière utilisation, révocation) :
 
 - **Connecteur claude.ai, Claude Desktop, Claude mobile** : ces clients ne savent pas envoyer de jeton fixe (sauf en-têtes de requête, en bêta pour certaines organisations) ; ils utilisent OAuth. excalicloud embarque un petit serveur d'autorisation OAuth 2.1 (enregistrement dynamique RFC 7591, PKCE S256, rotation des jetons de rafraîchissement) adossé à la connexion existante (compte local ou OIDC) : *Paramètres › Connecteurs › Ajouter un connecteur personnalisé*, URL `https://<hôte>/mcp`, champs OAuth vides. Claude ouvre la page de connexion d'excalicloud puis une page de consentement ; l'accès apparaît ensuite dans la liste (« Connecteur autorisé (claude.ai) »). Jeton d'accès valable 1 h, autorisation expirée après 90 jours sans usage.
-- **Claude Code, scripts** : créer un **jeton personnel** (affiché une seule fois, sans expiration, révocable), puis :
+- **Claude Code, scripts** : créer un **jeton personnel** (affiché une seule fois, révocable, avec ou sans échéance ; portée lecture et écriture, ou lecture seule, qui exclut MCP), puis :
 
 ```bash
 claude mcp add --transport http excalicloud https://<hôte>/mcp \
   --header "Authorization: Bearer exc_…"
 ```
 
-Les jetons personnels valent aussi pour l'API REST (`curl -H "Authorization: Bearer exc_…" https://<hôte>/api/list`), sauf la gestion des jetons, réservée à la session de l'interface. Claude Code peut aussi passer par OAuth (`claude mcp add --transport http excalicloud https://<hôte>/mcp` sans en-tête, puis `/mcp` pour s'authentifier).
+Les jetons personnels valent aussi pour l'API REST (`curl -H "Authorization: Bearer exc_…" https://<hôte>/api/list`), sauf la gestion des jetons, `/api/account` et `/api/admin/*`, réservés à la session de l'interface (`403`). Le jeton d'un connecteur OAuth ne sert qu'à `/mcp`. Claude Code peut aussi passer par OAuth (`claude mcp add --transport http excalicloud https://<hôte>/mcp` sans en-tête, puis `/mcp` pour s'authentifier).
 
 Conditions côté exploitation :
 
@@ -345,9 +350,20 @@ go run ./cmd/server                 # DATA_DIR=./data par défaut
 # Terminal 2 : frontend avec rechargement à chaud (proxy /api -> :8080)
 cd frontend && npm install && npm run dev
 
+# Hors Docker, go récupère vBlogLib depuis Gitea (dépôt privé : accès en lecture requis, voir LIB.md de vBlogLib)
+export GOPRIVATE='gitea.vlab.bzh/*'
 # Tests et build complet hors Docker
 go test ./...
 cd frontend && npm run build && cd .. && go build -o server ./cmd/server
+```
+
+Monter vBlogLib de version (machine qui a accès au dépôt) :
+
+```bash
+go get gitea.vlab.bzh/vLab-BZH/vBlogLib@vX.Y.Z
+(cd frontend && npm install @vbloglib/ui@X.Y.Z --save-exact)
+./scripts/goproxy-vbloglib.sh       # remplace goproxy/ par le module de go.mod, vérifie les versions
+git add go.mod go.sum frontend/package.json frontend/package-lock.json goproxy
 ```
 
 Arborescence :
@@ -392,7 +408,7 @@ Les données sont reprises automatiquement au premier démarrage, sans action ma
 - Page d'entrée servie avec une CSP stricte à nonce (`script-src 'self'` + nonce, `wasm-unsafe-eval` pour Excalidraw) ; les snippets de *Paramètres › Intégration* reçoivent le nonce et ouvrent la CSP à leurs seules origines. Ne pas ajouter de CSP au niveau du reverse proxy : elle se cumulerait à celle-ci et bloquerait la page.
 - Écritures atomiques (fichier temporaire + `fsync` + `rename`) : pas de schéma tronqué en cas d'arrêt brutal.
 - Liens de partage : seule surface accessible sans authentification ; jetons non énumérables (id 128 bits signé HMAC), révocables, à durée limitée au choix. Un lien donne la dernière version enregistrée du schéma, images embarquées comprises.
-- Jetons d'API : 256 bits aléatoires, conservés hachés (SHA-256) dans `.tokens.json` (0600), rattachés à un utilisateur, révocables ; un jeton ne peut pas gérer les jetons. OAuth : client public avec PKCE S256 obligatoire, code à usage unique (5 min), formulaire de consentement signé (HMAC, lié à l'utilisateur), redirections limitées à `OAUTH_REDIRECT_HOSTS` et au bouclage. Le serveur MCP n'offre ni suppression ni déplacement ; un remplacement laisse la version précédente dans l'historique.
+- Jetons d'API : 256 bits aléatoires, conservés hachés (SHA-256) dans `.tokens.json` (0600), rattachés à un utilisateur, révocables ; un jeton ne peut ni gérer les jetons, ni toucher au compte ou à l'administration (`/api/account`, `/api/admin`), et celui d'un connecteur OAuth ne sert qu'à `/mcp`. OAuth : client public avec PKCE S256 obligatoire, code à usage unique (5 min), formulaire de consentement signé (HMAC, lié à l'utilisateur), redirections limitées à `OAUTH_REDIRECT_HOSTS` et au bouclage. Le serveur MCP n'offre ni suppression ni déplacement ; un remplacement laisse la version précédente dans l'historique.
 - Aucune suppression physique : la purge de `.trash/` est à la charge de l'exploitant (ex. `find /data/.trash -mindepth 1 -maxdepth 1 -mtime +30 -exec rm -rf {} +`).
 
 ## Limites et évolutions possibles
@@ -403,7 +419,7 @@ Les données sont reprises automatiquement au premier démarrage, sans action ma
 
 ## Versions
 
-Le numéro de version est dans le fichier `VERSION` (lu au build de l'image, affiché sur l'écran de connexion, dans *À propos* et au démarrage) et en tag Git `vX.Y.Z`. v1.5.0 : passage sur la bibliothèque commune vBlogLib v0.4.1. v1.6.0 : vBlogLib v0.8.0 (fenêtre « À propos » de la lib avec les versions, libellés et texte d'accueil de l'écran de connexion réglables dans Paramètres > Général, échéance des jetons d'API).
+Le numéro de version est dans le fichier `VERSION` (lu au build de l'image, affiché sur l'écran de connexion, dans *À propos* et au démarrage) et en tag Git `vX.Y.Z`. v1.5.0 : passage sur la bibliothèque commune vBlogLib v0.4.1. v1.6.0 : vBlogLib v0.8.0 (fenêtre « À propos » de la lib avec les versions, libellés et texte d'accueil de l'écran de connexion réglables dans Paramètres > Général, échéance des jetons d'API). v1.7.0 : vBlogLib v0.10.1 (module Go livré dans `goproxy/` pour construire sans identifiant ; jetons refusés sur `/api/account` et `/api/admin`, connecteurs OAuth limités à `/mcp`, rôle admin OIDC piloté par les groupes, sessions OIDC plafonnées à 12 h, `TRUSTED_PROXIES`, HSTS, langue, portée lecture seule des jetons, messagerie SMTP ; copie des liens de partage et de la commande de mise à jour possible en http sur une adresse IP).
 
 ## Licence / License
 

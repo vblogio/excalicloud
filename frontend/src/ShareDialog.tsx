@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, basename, stripExt, type Share } from "./api";
-import { CopyIcon, ShareIcon, TrashIcon, useBackdropClose } from "@vbloglib/ui";
+import { CopyIcon, copyText, ShareIcon, TrashIcon, useBackdropClose } from "@vbloglib/ui";
 
 interface Props {
   path: string;
@@ -54,7 +54,8 @@ export function ShareDialog({ path, onClose }: Props) {
   }, [onClose]);
 
   const copy = (s: Share) =>
-    navigator.clipboard?.writeText(api.shareUrl(s.token)).then(() => {
+    copyText(api.shareUrl(s.token)).then((ok) => {
+      if (!ok) return;
       setCopied(s.id);
       setTimeout(() => setCopied(null), 1500);
     });

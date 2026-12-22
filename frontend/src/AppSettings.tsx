@@ -2,7 +2,7 @@
 // tri par défaut (dans l'onglet Général), onglets Excalidraw, Poubelle et Liens de partage.
 // Titre, logo, compte, jetons, utilisateurs et intégration : onglets standard (standardTabs).
 import { useEffect, useState } from "react";
-import { ConfirmDialog, CopyIcon, ShareIcon, TrashIcon, UpdateIcon, type SettingsTab } from "@vbloglib/ui";
+import { ConfirmDialog, CopyIcon, copyText, ShareIcon, TrashIcon, UpdateIcon, type SettingsTab } from "@vbloglib/ui";
 import { api, type Channel, type Settings, type Share, type Sort, type UpdateStatus } from "./api";
 import { fmtExpiry } from "./ShareDialog";
 import { INSTALLED, pendingVersion, rebuildCommand } from "./update";
@@ -105,7 +105,8 @@ function ExcalidrawTab(p: SettingsProps & { update: UpdateStatus | null; onError
   const cmd = pending ? rebuildCommand(pending) : null;
   const copy = () =>
     cmd &&
-    navigator.clipboard?.writeText(cmd).then(() => {
+    copyText(cmd).then((ok) => {
+      if (!ok) return;
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     });

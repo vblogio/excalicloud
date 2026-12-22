@@ -19,11 +19,18 @@ RUN npm run build
 # --- 2. Backend : binaire Go statique embarquant le frontend
 FROM golang:1.24-alpine AS backend
 WORKDIR /src
-# vBlogLib vient de Gitea : téléchargement direct par git (pas de proxy Go),
-# sommes vérifiées par go.sum.
-RUN apk add --no-cache git
-ENV GOPRIVATE=gitea.vlab.bzh
+# vBlogLib (dépôt privé) est livré dans goproxy/ au format GOPROXY : le build
+# n'a besoin d'aucun accès git ni identifiant. Les autres modules éventuels
+# viennent du proxy public. go.sum reste vérifié ; vBlogLib est seulement
+# exclu de la base de sommes publique, qui ne le connaît pas.
+# Monter de version : scripts/goproxy-vbloglib.sh (voir son en-tête).
 COPY go.mod go.sum ./
+COPY frontend/package.json ./frontend/
+COPY scripts/goproxy-vbloglib.sh ./scripts/
+COPY goproxy ./goproxy
+RUN sh scripts/goproxy-vbloglib.sh --check
+ENV GOPROXY=file:///src/goproxy,https://proxy.golang.org \
+    GONOSUMDB=gitea.vlab.bzh
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY cmd ./cmd
 COPY internal ./internal

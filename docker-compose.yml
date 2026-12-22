@@ -14,24 +14,47 @@ services:
 #      - "${EXCALIDRAW_PORT:-8080}:8080"
     environment:
       # ======================================================================
-      # vBlogLib : serveur, authentification, sessions, OIDC (détail dans .env.example)
+      # vBlogLib : serveur, authentification, sessions, secrets, messagerie, OIDC (détail dans .env.example)
       # ======================================================================
       PUBLIC_URL: ${PUBLIC_URL:-}
       OAUTH_REDIRECT_HOSTS: ${OAUTH_REDIRECT_HOSTS:-claude.ai,claude.com}
       TITLE: ${TITLE:-Excalidraw}
+      DEFAULT_LANG: ${DEFAULT_LANG:-}
+      # Vide : X-Forwarded-* crus d'où qu'ils viennent. Voir .env.example (172.16.0.0/12 derrière Traefik en Docker).
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      HSTS_MAX_AGE: ${HSTS_MAX_AGE:-}
+      HSTS: ${HSTS:-}
+      HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-2m}
+      HTTP_IDLE_TIMEOUT: ${HTTP_IDLE_TIMEOUT:-2m}
+      HTTP_WRITE_TIMEOUT: ${HTTP_WRITE_TIMEOUT:-0}
       # local, oidc, both ou none (reverse proxy qui authentifie).
       AUTH_MODE: ${AUTH_MODE:-local}
       SESSION_SECRET: ${SESSION_SECRET:-}
       SESSION_TTL: ${SESSION_TTL:-24h}
+      SESSION_MAX_AGE: ${SESSION_MAX_AGE:-}
+      TOKEN_DEFAULT_TTL: ${TOKEN_DEFAULT_TTL:-}
       # Administrateur créé au démarrage (remplacent AUTH_USER / AUTH_PASSWORD).
       ADMIN_USER: ${ADMIN_USER:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       REGISTRATION: ${REGISTRATION:-closed}
+      EMAIL_TOKEN_TTL: ${EMAIL_TOKEN_TTL:-24h}
+      UNVERIFIED_REMINDERS: ${UNVERIFIED_REMINDERS:-0}
+      UNVERIFIED_REMINDER_EVERY: ${UNVERIFIED_REMINDER_EVERY:-24h}
+      UNVERIFIED_DELETE: ${UNVERIFIED_DELETE:-false}
       PASSWORD_MIN_LENGTH: ${PASSWORD_MIN_LENGTH:-10}
       LOGO_MAX_SIZE: ${LOGO_MAX_SIZE:-512KiB}
       OIDC_BUTTON_LABEL: ${OIDC_BUTTON_LABEL:-}
       LOGIN_REGISTER_LABEL: ${LOGIN_REGISTER_LABEL:-}
       LOGIN_FORGOT_LABEL: ${LOGIN_FORGOT_LABEL:-}
+      MASTER_KEY: ${MASTER_KEY:-}
+      MASTER_KEY_OLD: ${MASTER_KEY_OLD:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_TLS: ${SMTP_TLS:-starttls}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_TLS_VERIFY: ${SMTP_TLS_VERIFY:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       # OIDC : URI de redirection à déclarer chez le fournisseur : https://<hôte>/auth/callback.
       OIDC_NAME: ${OIDC_NAME:-SSO}
       OIDC_ISSUER: ${OIDC_ISSUER:-}
